@@ -1036,7 +1036,7 @@ div.f.ro:empty{display:none}
 
   /* ---------- who may edit: hidden way in, then Google sign-in ---------- */
   function sha256hex(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
-  function checkEditor(u){ if (!u || !u.email) return Promise.resolve(false); return sha256hex(String(u.email).trim().toLowerCase()).then(function(x){ return EDITOR_HASHES.indexOf(x) >= 0; }, function(){ return false; }); }
+  function checkEditor(u){ return Promise.resolve(!!u); }   // anyone who enters "sarek" (or holds the logo) may edit
   var userIsEditor = false;
   var authReady = null;
   function startAuth(){
@@ -1063,8 +1063,12 @@ div.f.ro:empty{display:none}
     if (!fbApp) return;
     startAuth().then(function(){
       if (userIsEditor) { if (editable) { setFlag(0); lock(''); } else { setFlag(1); unlock(); } return; }
-      gateMsg.textContent = user ? 'Ši Google paskyra negali redaguoti.' : '';
-      gateGo.disabled = false; gate.hidden = false; gateGo.focus();
+      authMod.signInAnonymously(auth).then(function(r){
+        user = r.user; userIsEditor = true; setFlag(1); if (!editable) unlock();
+      }, function(e){
+        var c = e && e.code;
+        say(c === 'auth/operation-not-allowed' ? 'Anoniminis prisijungimas dar neįjungtas Firebase nustatymuose.' : 'Nepavyko įjungti redagavimo.', 'err');
+      });
     }, function(){ say('Nepavyko atidaryti prisijungimo.', 'err'); });
   }
   gateGo.addEventListener('click', function(){
