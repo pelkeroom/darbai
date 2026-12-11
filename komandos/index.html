@@ -63,6 +63,14 @@ div.f.ro:empty{display:none}
 .stopedit{display:inline-block;margin:4px 0 0 58px;padding:6px 0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .stopedit[hidden]{display:none}
 
+/* info for every team */
+.infobox{margin-top:18px;max-width:760px;padding:12px 16px 14px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--pick);border-radius:12px}
+.infobox[hidden]{display:none}
+.infolab{font-size:12px;font-weight:700;font-stretch:82%;letter-spacing:.06em;text-transform:uppercase;color:var(--pick-ink);margin-bottom:5px}
+.f.info{font-size:16px;line-height:1.45}
+.f.info a{color:var(--pick-ink)}
+body.editable .f.info{min-height:3.2em}
+
 /* phone: one team at a time, picked with tabs */
 .tabs{display:none}
 
@@ -270,6 +278,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   .wrap{padding:16px 12px 96px}
   .title{font-size:26px}
   .status,.stopedit{margin-left:0}
+  .infobox{margin-top:12px;max-width:none}
   .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:sticky;top:0;z-index:12;margin:10px -12px 0;padding:8px 12px;
     background:var(--page);border-bottom:1px solid var(--line)}
   .tab{min-width:0;min-height:46px;padding:5px 6px;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);color:var(--mute);
@@ -304,6 +313,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   </header>
   <p class="status" id="status" role="status" aria-live="polite"></p>
   <button type="button" class="stopedit" id="stopEdit" hidden>Baigti redaguoti</button>
+  <section class="infobox" id="info" aria-label="Informacija visoms komandoms" hidden></section>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Komandos"></nav>
   <div id="days"></div>
 </div>
@@ -425,7 +435,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
         return linkPhones(h);
       }).join('\n');
     }
-    if (kind === 'ck' || kind === 'jb' || kind === 'ph') return linkPhones(esc(s));
+    if (kind === 'ck' || kind === 'jb' || kind === 'ph' || kind === 'info') return linkPhones(esc(s));
     return esc(s);
   }
 
@@ -475,6 +485,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   function ridOfKey(key){ var m = /^(?:texts\/(r[A-Za-z0-9-]*)\.[a-z]+|photos\/(r[A-Za-z0-9-]*))$/.exec(key); return m ? (m[1] || m[2]) : null; }
   function after(key){
     if (key === 'texts/page.title') document.title = val(key).trim() || DEF[key];
+    else if (key === 'texts/page.info') infoShow();
     else if (/^texts\/tm[1-4]\.name$/.test(key)) syncTabs();
     else { var rid = ridOfKey(key); if (rid) { var k = rowKey(rid); if (k) refreshPill(k); } }
   }
@@ -493,6 +504,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     hdr.innerHTML = '';
     hdr.appendChild(mk('title', 'texts/page.title', 'Puslapio pavadinimas', 'Pavadinimas'));
     document.title = val('texts/page.title').trim() || DEF['texts/page.title'];
+    renderInfo();
     syncTabs();
     var host = document.getElementById('days');
     host.innerHTML = '';
@@ -510,6 +522,16 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
       if (t && t.tagName === 'TEXTAREA') { t.focus({ preventScroll:true }); try { t.setSelectionRange(ss, se); } catch (e) {} }
     }
   }
+  /* info for every team: one box under the title, also on top of every phone */
+  function renderInfo(){
+    var box = document.getElementById('info');
+    box.innerHTML = '';
+    var lab = document.createElement('div'); lab.className = 'infolab'; lab.textContent = 'Visoms komandoms';
+    box.appendChild(lab);
+    box.appendChild(mk('info', 'texts/page.info', 'Informacija visoms komandoms', 'Bendra informacija visoms komandoms…'));
+    infoShow();
+  }
+  function infoShow(){ document.getElementById('info').hidden = !editable && !val('texts/page.info').trim(); }
   function renderDay(day){
     var sec = document.createElement('section');
     sec.className = 'day'; sec.dataset.day = day.id;
