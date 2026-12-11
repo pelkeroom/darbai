@@ -1,0 +1,1267 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Komandos">
+<meta name="theme-color" content="#101316">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff7a00'/%3E%3Cpath d='M12 26h22v18H12zM34 32h9l7 8v4H34z' fill='none' stroke='white' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='46' r='4' fill='white'/%3E%3Ccircle cx='43' cy='46' r='4' fill='white'/%3E%3C/svg%3E">
+<title>Lumen dress'as</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --page:#101316; --paper:#171a1e; --head:#1d2126; --ink:#e6e9ed; --mute:#9aa4ae; --line:#2b3137;
+  --pick:#ff8a1f; --pick-ink:#ffaa5c; --route:var(--pick); --route-ink:var(--pick-ink);
+  --field:#1d2126; --hover:rgba(230,233,237,.08); --focus:#7fb0ff; --danger:#ff7b6b; --ok:#2e9e5b;
+  --rail:38px;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100%;background:var(--page);color:var(--ink);
+  font-family:Archivo,"Arial Narrow",Arial,system-ui,sans-serif;font-size:15px;line-height:1.45;
+  font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:2200px;margin:0 auto;padding:22px 20px 96px}
+
+/* every text is a field: looks like text, edits in place */
+.f{display:block;width:100%;min-width:0;margin:0;padding:0;border:0;border-radius:4px;background:transparent;
+   color:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;resize:none;overflow:hidden;
+   white-space:pre-wrap;overflow-wrap:anywhere;-webkit-appearance:none;appearance:none}
+textarea.f:focus{outline:2px solid var(--route);outline-offset:3px;background:var(--field)}
+@media (hover:hover){textarea.f:hover{background:var(--hover)}}
+textarea.f::placeholder{color:var(--mute);opacity:.7}
+textarea.f:not(:focus)::placeholder{opacity:.45}
+div.f a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
+div.f a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+div.f.ro:empty{display:none}
+
+/* header */
+.top{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+.mark{position:relative;flex:none;width:44px;height:44px;border-radius:12px;background:var(--pick);color:#fff;display:grid;place-items:center;
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;cursor:default}
+.mark svg{width:28px;height:28px}
+.mark .ring{position:absolute;inset:-4px;width:52px;height:52px;opacity:0;pointer-events:none;transform:rotate(-90deg)}
+.mark .ring circle{fill:none;stroke:var(--pick);stroke-width:3;stroke-dasharray:100;stroke-dashoffset:100}
+.mark.holding .ring{opacity:1}
+.mark.holding .ring circle{animation:ringfill 8s linear forwards}
+@keyframes ringfill{to{stroke-dashoffset:0}}
+.hdr{flex:1;min-width:0}
+.title{font-size:30px;line-height:1.08;font-weight:800;font-stretch:88%;letter-spacing:-.01em}
+.status{min-height:1.4em;margin:8px 0 0 58px;font-size:13px;color:var(--mute)}
+.status[data-state="ok"]{color:var(--pick-ink)}
+.status[data-state="err"]{color:var(--danger)}
+.status[data-state="live"]::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--ok);vertical-align:1px}
+.stopedit{display:inline-block;margin:4px 0 0 58px;padding:6px 0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.stopedit[hidden]{display:none}
+
+/* phone: one team at a time, picked with tabs */
+.tabs{display:none}
+
+/* days */
+.day{margin-top:26px}
+.dayhd{display:flex;gap:12px;align-items:center;padding:13px 18px;background:var(--paper);border:1px solid var(--line);border-bottom:3px solid var(--route);border-radius:14px 14px 6px 6px}
+.dayhd > svg{flex:none;width:26px;height:26px;color:var(--route)}
+.dayhd > .f{flex:1}
+.dtitle{font-size:22px;line-height:1.15;font-weight:800;font-stretch:88%;color:var(--route-ink)}
+.dayhd > .kbtn{flex:none}
+
+/* four teams: always four equal columns; text wraps, a pill never stretches */
+.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
+.pill{min-width:0;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  container-type:inline-size;container-name:pill}
+.pillhd{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;background:var(--head);border-bottom:1px solid var(--line)}
+.tname{flex:1;font-size:17px;line-height:1.2;font-weight:800;font-stretch:88%;min-height:1.2em}
+.tname.ro.unnamed{color:var(--mute);font-weight:700}
+textarea.tname{padding:5px 8px;background:var(--page);border:1.5px dashed var(--route);border-radius:8px}
+textarea.tname:focus{border-style:solid;outline-offset:1px}
+textarea.tname::placeholder,textarea.tname:not(:focus)::placeholder{color:var(--mute);opacity:.75}
+.cnt{flex:none;margin-top:1px;padding:2px 8px;border-radius:999px;background:var(--page);border:1px solid var(--line);color:var(--mute);font-size:12.5px;font-weight:700;line-height:1.4;white-space:nowrap}
+.cnt[hidden]{display:none}
+.cnt.all{color:#16110a;background:var(--pick);border-color:var(--pick)}
+.editable .pillhd .cnt{margin-top:7px}
+.colhd{display:none;padding:7px 10px 6px var(--rail);border-bottom:1px solid var(--line);font-size:12px;font-weight:600;font-stretch:82%;color:var(--mute);letter-spacing:.01em}
+.colhd span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows{flex:1}
+.empty{padding:14px 14px 16px;color:var(--mute);font-size:14px}
+.pillft{padding:8px 12px 12px;border-top:1px solid var(--line)}
+.addrow{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1.5px dashed var(--route);border-radius:9px;background:transparent;color:var(--route-ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.addrow:hover{background:var(--hover)}
+.addrow:focus-visible,.adddaybtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* a job row: the route runs down the left, the stop marker is the tick box */
+.row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;
+  grid-template-areas:"time act" "stop stop" "job job" "photos photos";
+  padding:12px 10px 13px var(--rail);border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+body:not(.editable) .row.blank{display:none}
+.row::before{content:"";position:absolute;left:calc(var(--rail) / 2 - 1.5px);top:0;bottom:0;width:3px;background:var(--route);opacity:.85}
+.row.is-first::before{top:23px}
+.row.is-last::before{bottom:auto;height:23px}
+.row.is-first.is-last::before{display:none}
+.c-time{grid-area:time;min-width:0}
+.c-stop{grid-area:stop;min-width:0}
+.c-job{grid-area:job;min-width:0}
+.c-photos{grid-area:photos;min-width:0}
+.c-act{grid-area:act;display:flex;gap:2px;align-items:flex-start;margin:-3px -4px 0 0}
+.t{font-size:19px;line-height:1.15;font-weight:800;font-stretch:80%;color:var(--route-ink)}
+.t.word{font-size:16px;font-stretch:68%}
+.nm{font-size:16px;font-weight:700;line-height:1.25;margin-top:3px}
+.dt{font-size:14px;margin-top:2px;color:var(--ink)}
+.jb{font-size:15px;line-height:1.4;margin-top:7px}
+.ck{font-size:14px;margin-top:3px;color:var(--mute)}
+.ph{font-size:14px;line-height:1.4;margin-top:8px;color:var(--mute)}
+textarea.ph{min-height:34px;padding:6px 8px;background:var(--field);border:1.5px dashed var(--route);border-radius:8px;color:var(--ink)}
+textarea.ph:focus{border-style:solid;outline-offset:1px}
+
+/* tick: anyone can mark a job done; the row stays where it is */
+.tick{position:absolute;left:0;top:1px;width:var(--rail);height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.tick .box{display:grid;place-items:center;width:21px;height:21px;border-radius:6px;background:var(--paper);border:2.5px solid var(--route);color:transparent;transition:background .12s,transform .12s}
+.tick .box svg{width:15px;height:15px}
+.tick:hover .box{background:#33240f}
+.tick:active .box{transform:scale(.9)}
+.tick:focus-visible{outline:none}
+.tick:focus-visible .box{outline:2px solid var(--focus);outline-offset:2px}
+.row.done .tick .box{background:var(--pick);color:#16110a}
+.row.done .f{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mute)}
+.row.done .c-time,.row.done .c-stop,.row.done .c-job,.row.done .c-photos{opacity:.55}
+.row.done::before{opacity:.45}
+
+/* photos */
+.pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pics[hidden]{display:none}
+.pic{position:relative;flex:none;width:76px;height:76px;padding:0;border:0;border-radius:8px;overflow:hidden;background:var(--hover);cursor:pointer}
+.pic img{display:block;width:100%;height:100%;object-fit:cover}
+.pic:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pic.add{display:grid;place-items:center;border:1.5px dashed var(--route);background:transparent;color:var(--route-ink)}
+.pic.add svg{width:26px;height:26px}
+.pic.busy::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:2.5px solid var(--route);border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lightbox{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,12,14,.94);
+  padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.lightbox[hidden]{display:none}
+.lightbox img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain;border-radius:8px}
+.lbbar{display:flex;gap:10px;margin-top:14px}
+.lbbar button{padding:11px 18px;border-radius:10px;border:1.5px solid rgba(255,255,255,.4);background:transparent;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.lbbar button.danger{border-color:#ff8a7d;color:#ffa79d}
+.lbbar button[hidden]{display:none}
+
+/* wide enough pill: columns, like a table */
+@media (min-width:760px){
+  @container pill (min-width:330px){
+    .colhd{display:grid}
+    .colhd,.row{grid-template-columns:50px minmax(0,.82fr) minmax(0,1fr);column-gap:10px}
+    .row{grid-template-areas:"time stop job" "time photos photos"}
+    .colhd .h-photos,.colhd .h-act{display:none}
+    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.82fr) minmax(0,1fr) 28px}
+    .editable .row{grid-template-areas:"time stop job act" "time photos photos act"}
+    .editable .colhd .h-act{display:block}
+    .c-act{flex-direction:column;margin:-3px -4px 0 0}
+    .nm{font-size:14.5px;font-stretch:84%;margin-top:1px}
+    .dt{font-size:13px;font-stretch:88%}
+    .jb{font-size:14px;margin-top:1px}
+    .ck{font-size:13px}
+    .pic{width:64px;height:64px}
+  }
+  @container pill (min-width:370px){
+    body:not(.editable) .colhd,body:not(.editable) .row{grid-template-columns:50px minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr)}
+    body:not(.editable) .row{grid-template-areas:"time stop job photos"}
+    body:not(.editable) .colhd .h-photos{display:block}
+    body:not(.editable) .ph{margin-top:1px;font-size:13px}
+    body:not(.editable) .pics{margin-top:6px}
+    body:not(.editable) div.ph.ro:empty + .pics{margin-top:2px}
+    body:not(.editable) .pic{width:100%;height:auto;aspect-ratio:1;max-width:84px}
+  }
+  /* while editing there is one more column (move, menu), so photos get their own column only in a wider pill */
+  @container pill (min-width:480px){
+    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr) 28px}
+    .editable .row{grid-template-areas:"time stop job photos act"}
+    .editable .colhd .h-photos{display:block}
+    .editable .ph{margin-top:1px}
+    .editable .pics{margin-top:6px}
+  }
+  @container pill (min-width:520px){
+    .colhd,.row{column-gap:14px}
+    .nm{font-size:15.5px}
+    .dt,.ck{font-size:14px}
+    .jb{font-size:15px}
+    .pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+}
+
+/* row and day menus */
+.kbtn{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mute);cursor:pointer}
+.kbtn svg{width:18px;height:18px}
+.kbtn:hover,.kbtn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
+.kbtn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.grip{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mute);
+  cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.grip svg{width:16px;height:16px}
+.grip:hover{background:var(--hover);color:var(--ink)}
+.grip:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.row.dragging > *{opacity:.3}
+.row.moved{animation:moved .9s ease-out}
+@keyframes moved{from{background:var(--hover)}to{background:transparent}}
+.ghost{position:fixed;left:0;top:0;z-index:40;pointer-events:none;max-width:80vw;padding:10px 14px;border-radius:12px;background:var(--paper);color:var(--ink);
+  border:2px solid var(--pick);box-shadow:0 14px 34px rgba(0,0,0,.45);font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dropline{position:fixed;z-index:39;height:4px;margin-top:-2px;border-radius:2px;pointer-events:none;background:var(--pick)}
+body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.menu{position:fixed;z-index:20;min-width:210px;max-width:calc(100vw - 16px);padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.menu[hidden]{display:none}
+.menu button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:15px;cursor:pointer}
+.menu button:hover,.menu button:focus-visible{background:var(--hover);outline:none}
+.menu button.danger{color:var(--danger)}
+.menu button[disabled]{opacity:.45;cursor:default;background:transparent}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;gap:10px;align-items:center;
+  max-width:calc(100% - 24px);padding:8px 8px 8px 16px;background:var(--ink);color:var(--page);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.4);font-size:15px}
+.toast[hidden]{display:none}
+.toast button{border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:8px 10px;cursor:pointer}
+
+/* add a day */
+.adddaybtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:22px;padding:16px;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--mute);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.adddaybtn svg{width:24px;height:24px;color:var(--pick)}
+.adddaybtn:hover{border-color:var(--pick);color:var(--pick-ink)}
+
+/* sign-in gate */
+.gate{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(10,12,14,.6)}
+.gate[hidden]{display:none}
+.gatebox{width:100%;max-width:340px;padding:22px 20px 16px;border-radius:16px;background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:0 18px 44px rgba(0,0,0,.5);text-align:center}
+.gtitle{margin:0 0 6px;font-size:17px;font-weight:700}
+.gmsg{min-height:1.3em;margin:0 0 12px;font-size:14px;color:var(--danger)}
+.gbtn{display:block;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--pick);color:#16110a;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.gbtn[disabled]{opacity:.6;cursor:progress}
+.glink{margin-top:8px;padding:10px;border:0;background:none;color:var(--mute);font:inherit;font-size:15px;cursor:pointer}
+
+@media (pointer: coarse){
+  .kbtn,.grip{width:36px;height:36px}
+  :root{--rail:44px}
+  .tick .box{width:24px;height:24px}
+  /* typing fields at 16px or more, so iPhone and iPad don't zoom in */
+  textarea.f{font-size:16px}
+  textarea.t{font-size:19px}
+  textarea.title{font-size:30px} textarea.dtitle{font-size:22px} textarea.tname{font-size:17px}
+}
+@media (pointer: coarse) and (min-width:760px){
+  @container pill (min-width:330px){
+    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.82fr) minmax(0,1fr) 36px}
+  }
+  @container pill (min-width:480px){
+    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr) 36px}
+  }
+}
+@media (max-width:1100px) and (min-width:760px){
+  .wrap{padding:18px 12px 96px}
+  .pills{gap:8px}
+  .pillhd{padding:9px 10px}
+  .tname{font-size:16px}
+}
+/* phone: tabs with the four teams; one pill per day */
+@media (max-width:759.98px){
+  :root{--rail:46px}
+  .wrap{padding:16px 12px 96px}
+  .title{font-size:26px}
+  .status,.stopedit{margin-left:0}
+  .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:sticky;top:0;z-index:12;margin:10px -12px 0;padding:8px 12px;
+    background:var(--page);border-bottom:1px solid var(--line)}
+  .tab{min-width:0;min-height:46px;padding:5px 6px;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);color:var(--mute);
+    font:inherit;font-size:14px;line-height:1.15;font-weight:700;font-stretch:80%;cursor:pointer;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+  .tab[aria-selected="true"]{background:var(--pick);border-color:var(--pick);color:#16110a}
+  .tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .day{margin-top:20px}
+  .dayhd{padding:11px 14px}
+  .dtitle{font-size:20px}
+  .pills{grid-template-columns:minmax(0,1fr)}
+  .pill{display:none}
+  body[data-team="tm1"] .pill[data-team="tm1"],body[data-team="tm2"] .pill[data-team="tm2"],
+  body[data-team="tm3"] .pill[data-team="tm3"],body[data-team="tm4"] .pill[data-team="tm4"]{display:flex}
+  .tick{height:48px;top:-1px}
+  .tick .box{width:26px;height:26px;border-radius:7px}
+  .tick .box svg{width:18px;height:18px}
+  .t{font-size:20px}
+  .nm{font-size:17px}
+  .dt,.ck,.ph{font-size:15px}
+  .jb{font-size:16px}
+  .pic{width:96px;height:96px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="mark" id="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10h3M2 13h2M1.5 16h2.5"/><path d="M5 8.5h9.5V17H5z"/><path d="M14.5 11h3.3l2.7 3v3h-6z"/><circle cx="8" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/><circle cx="18.5" cy="5.5" r="3.8"/><path d="M18.5 3.7v1.9l1.3 1"/></svg><svg class="ring" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" pathLength="100"/></svg></div>
+    <div class="hdr" id="hdr"></div>
+  </header>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <button type="button" class="stopedit" id="stopEdit" hidden>Baigti redaguoti</button>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Komandos"></nav>
+  <div id="days"></div>
+</div>
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="lightbox" id="lb" hidden role="dialog" aria-modal="true" aria-label="Nuotrauka"><img id="lbImg" alt=""><div class="lbbar"><button type="button" id="lbDel" class="danger">Ištrinti nuotrauką</button><button type="button" id="lbClose">Uždaryti</button></div></div>
+<div class="gate" id="gate" hidden role="dialog" aria-modal="true" aria-label="Redagavimas">
+  <div class="gatebox">
+    <p class="gtitle">Redaguoti gali tik Asta.</p>
+    <p class="gmsg" id="gateMsg"></p>
+    <button type="button" class="gbtn" id="gateGo">Prisijungti su Google</button>
+    <button type="button" class="glink" id="gateClose">Uždaryti</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden><span id="toastMsg" role="status" aria-live="polite"></span><button type="button" id="undo">Atšaukti</button></div>
+<script>
+(function(){
+  'use strict';
+  var VAN = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10h3M2 13h2M1.5 16h2.5"/><path d="M5 8.5h9.5V17H5z"/><path d="M14.5 11h3.3l2.7 3v3h-6z"/><circle cx="8" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/><circle cx="18.5" cy="5.5" r="3.8"/><path d="M18.5 3.7v1.9l1.3 1"/></svg>';
+  var DOTS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
+  var GRIP = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>';
+  var CAM = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/><path d="M19 3v4M17 5h4"/></svg>';
+  var CHECK = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  var TEAMS = ['tm1', 'tm2', 'tm3', 'tm4'];
+  var COLS = [['time', 'Laikas'], ['stop', 'Kur'], ['job', 'Darbas'], ['photos', 'Nuotraukos']];
+  var ONE_LINE = { title:1, dtitle:1, tname:1 };
+
+  /* ---------- default content (what the page shows until it is edited) ---------- */
+  var DEF = { 'texts/page.title': "Lumen dress'as" };
+  function teamFallback(tm){ return 'Komanda ' + (TEAMS.indexOf(tm) + 1); }
+  function teamName(tm){ return val('texts/' + tm + '.name').trim() || teamFallback(tm); }
+  function pk(dayId, tm){ return dayId + '_' + tm; }
+  function emptyDay(id){ var r = {}; TEAMS.forEach(function(tm){ r[pk(id, tm)] = []; }); return r; }
+  var DEFAULT_LAYOUT = { days: [{ id:'d1' }], rows: emptyDay('d1') };
+
+  /* ---------- state ---------- */
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  var layout = clone(DEFAULT_LAYOUT);
+  var text = {};                         /* edits, by key; anything missing shows its default */
+  var editable = false, locked = true, db = null;
+  /* ---------- where the jobs live (Firebase) ---------- */
+  var FIREBASE = { apiKey: 'AIzaSyAkTUThwZra308Xiu5NB1wXERfdObcAWkw', authDomain: 'sarek-darbai.firebaseapp.com', projectId: 'sarek-darbai',
+    storageBucket: 'sarek-darbai.firebasestorage.app', messagingSenderId: '115315723867', appId: '1:115315723867:web:0e2bd84e22caea5efaf97e' };
+  var EDITOR_HASHES = ['dd784fb2a318b8607b44f0ad14e86766d87f3d74832121968989276c348548db'];   // Asta (SHA-256 of the Google email, lowercased and trimmed)
+  var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  var fb = null, fbApp = null, boardRef = null, authMod = null, auth = null, user = null, boardExists = null, seeded = false, seenKeys = {};
+  var BOARD = (location.hash.match(/[#&]b=([A-Za-z0-9]{10,64})/) || [])[1] || '';
+  try { if (BOARD) localStorage.setItem('sarek_teams_board', BOARD); else BOARD = localStorage.getItem('sarek_teams_board') || ''; } catch (e) {}
+  function imp(name){ return window.__FAKE_FB ? Promise.resolve(window.__FAKE_FB[name]) : import(SDK + name); }
+  function getFlag(){ try { return localStorage.getItem('sarek_teams_ed') === '1'; } catch (e) { return false; } }
+  function setFlag(on){ try { localStorage.setItem('sarek_teams_ed', on ? '1' : '0'); } catch (e) {} }
+  var FS = {
+    save: function(path){
+      if (path === 'layout/sheet') return fb.setDoc(boardRef, { layout: layoutData(), at: fb.serverTimestamp() }, { mergeFields: ['layout', 'at'] });
+      var o = {}; o[path] = val(path);
+      return fb.setDoc(boardRef, { t: o, at: fb.serverTimestamp() }, { merge: true });
+    },
+    tick: function(rid, done){
+      return fb.setDoc(fb.doc(boardRef, 'ticks', rid), { done: !!done, at: fb.serverTimestamp() });
+    },
+    addPic: function(id, doc, full){
+      return fb.setDoc(fb.doc(boardRef, 'full', id), { data: full }).then(function(){ return fb.setDoc(fb.doc(boardRef, 'pics', id), doc); });
+    },
+    delPic: function(id){
+      return fb.deleteDoc(fb.doc(boardRef, 'pics', id)).then(function(){ return fb.deleteDoc(fb.doc(boardRef, 'full', id)); });
+    },
+    full: function(id){
+      return fb.getDoc(fb.doc(boardRef, 'full', id)).then(function(d){ var x = d.exists() ? d.data() : null; return x && typeof x.data === 'string' ? x.data : null; }, function(){ return null; });
+    }
+  };
+  var els = {}, pills = {};
+  var pics = {}, strips = {}, uploading = {};     /* photos: id -> {row, th, at, w, h} */
+  var ticks = {}, srvTicks = {}, tickPend = {};   /* done marks: row id -> true/false */
+  function has(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
+  function val(key){
+    if (has(text, key)) return text[key];
+    if (has(DEF, key)) return DEF[key];
+    return '';
+  }
+
+  /* ---------- which team the phone shows ---------- */
+  var team = 'tm1';
+  try { var st = localStorage.getItem('sarek_teams_tab'); if (TEAMS.indexOf(st) >= 0) team = st; } catch (e) {}
+  document.body.dataset.team = team;
+  function setTeam(tm){
+    if (TEAMS.indexOf(tm) < 0) return;
+    team = tm; document.body.dataset.team = tm;
+    try { localStorage.setItem('sarek_teams_tab', tm); } catch (e) {}
+    syncTabs(); fitAll();
+  }
+  var tabsEl = document.getElementById('tabs'), tabBtns = {};
+  TEAMS.forEach(function(tm, i){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab'); b.dataset.team = tm;
+    b.addEventListener('click', function(){ setTeam(tm); });
+    b.addEventListener('keydown', function(ev){
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      var n = TEAMS[(i + (ev.key === 'ArrowLeft' ? 3 : 1)) % 4]; setTeam(n); tabBtns[n].focus();
+    });
+    tabBtns[tm] = b; tabsEl.appendChild(b);
+  });
+  function syncTabs(){
+    TEAMS.forEach(function(tm){
+      var b = tabBtns[tm], on = tm === team;
+      b.textContent = teamName(tm); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  /* ---------- read-only text: phone numbers and addresses tappable ---------- */
+  function esc(s){ return s.replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var PHONE = /\+\d[\d ]{7,15}\d/g;
+  function linkPhones(h){ return h.replace(PHONE, function(m){ return '<a href="tel:' + m.replace(/ /g, '') + '">' + m + '</a>'; }); }
+  function rich(kind, s){
+    s = s || '';
+    if (kind === 'dt') {
+      return s.split('\n').map(function(line){
+        var h = esc(line);
+        if (/\bg\.\s*\d/.test(line)) return '<a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(line.replace(/⁠/g, '') + ', Vilnius') + '" target="_blank" rel="noopener">' + h + '</a>';
+        return linkPhones(h);
+      }).join('\n');
+    }
+    if (kind === 'ck' || kind === 'jb' || kind === 'ph') return linkPhones(esc(s));
+    return esc(s);
+  }
+
+  /* ---------- fields ---------- */
+  function fit(t){ if (t.tagName !== 'TEXTAREA') return; t.style.height = 'auto'; if (t.value && t.scrollHeight) t.style.height = t.scrollHeight + 'px'; }
+  function fitAll(){ for (var k in els) els[k].forEach(fit); }
+  function dress(e, v){
+    if (e.dataset.kind === 't') e.classList.toggle('word', !/\d/.test(v));
+    if (e.dataset.kind === 'tname' && e.tagName !== 'TEXTAREA') {
+      var none = !v.trim(); e.classList.toggle('unnamed', none);
+      if (none) e.textContent = teamFallback(e.dataset.key.slice(6, 9));
+    }
+  }
+  function mk(kind, key, label, ph){
+    var e, v = val(key);
+    if (editable) {
+      e = document.createElement('textarea');
+      e.rows = 1; e.spellcheck = false; e.className = 'f ' + kind;
+      e.value = v; e.placeholder = ph || '';
+      e.setAttribute('aria-label', label);
+      e.addEventListener('input', onInput);
+      e.addEventListener('blur', onBlur);
+      if (ONE_LINE[kind]) e.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); e.blur(); } });
+    } else {
+      e = document.createElement('div');
+      e.className = 'f ' + kind + ' ro';
+      e.innerHTML = rich(kind, v);
+    }
+    e.dataset.key = key; e.dataset.kind = kind;
+    (els[key] || (els[key] = [])).push(e);
+    dress(e, v);
+    return e;
+  }
+  function setEl(e, v){
+    if (e.tagName === 'TEXTAREA') { if (document.activeElement !== e && e.value !== v) { e.value = v; fit(e); } }
+    else e.innerHTML = rich(e.dataset.kind, v);
+    dress(e, v);
+  }
+  function kebab(label, fn){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'kbtn'; b.innerHTML = DOTS;
+    b.setAttribute('aria-label', label); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', function(ev){ ev.stopPropagation(); if (menuFor === b) { closeMenu(); return; } fn(b); });
+    return b;
+  }
+  /* what else on the page follows a text: tab names, browser title, hidden empty rows */
+  function ridOfKey(key){ var m = /^(?:texts\/(r[A-Za-z0-9-]*)\.[a-z]+|photos\/(r[A-Za-z0-9-]*))$/.exec(key); return m ? (m[1] || m[2]) : null; }
+  function after(key){
+    if (key === 'texts/page.title') document.title = val(key).trim() || DEF[key];
+    else if (/^texts\/tm[1-4]\.name$/.test(key)) syncTabs();
+    else { var rid = ridOfKey(key); if (rid) { var k = rowKey(rid); if (k) refreshPill(k); } }
+  }
+
+  /* ---------- render ---------- */
+  var drag = null, renderLater = false;
+  function render(){
+    if (drag) { renderLater = true; return; }
+    renderLater = false;
+    var ae = document.activeElement, fk = null, fi = 0, ss = 0, se = 0;
+    if (ae && ae.dataset && ae.dataset.key && els[ae.dataset.key]) { fk = ae.dataset.key; fi = els[fk].indexOf(ae); ss = ae.selectionStart; se = ae.selectionEnd; }
+    closeMenu();
+    els = {}; strips = {}; pills = {};
+    document.body.classList.toggle('editable', editable);
+    var hdr = document.getElementById('hdr');
+    hdr.innerHTML = '';
+    hdr.appendChild(mk('title', 'texts/page.title', 'Puslapio pavadinimas', 'Pavadinimas'));
+    document.title = val('texts/page.title').trim() || DEF['texts/page.title'];
+    syncTabs();
+    var host = document.getElementById('days');
+    host.innerHTML = '';
+    layout.days.forEach(function(day){ host.appendChild(renderDay(day)); });
+    if (editable) {
+      var ad = document.createElement('button'); ad.type = 'button'; ad.className = 'adddaybtn'; ad.id = 'addDay';
+      ad.innerHTML = PLUS + '<span>Pridėti dieną</span>';
+      ad.addEventListener('click', function(){ addDay(null, 1); });
+      host.appendChild(ad);
+    }
+    for (var k in pills) refreshPill(k);
+    fitAll();
+    if (fk && els[fk]) {
+      var t = els[fk][Math.max(0, Math.min(fi, els[fk].length - 1))];
+      if (t && t.tagName === 'TEXTAREA') { t.focus({ preventScroll:true }); try { t.setSelectionRange(ss, se); } catch (e) {} }
+    }
+  }
+  function renderDay(day){
+    var sec = document.createElement('section');
+    sec.className = 'day'; sec.dataset.day = day.id;
+    var hd = document.createElement('div'); hd.className = 'dayhd'; hd.innerHTML = VAN;
+    hd.appendChild(mk('dtitle', 'texts/' + day.id + '.title', 'Diena', 'Diena'));
+    if (editable) hd.appendChild(kebab('Dienos meniu', function(b){ dayMenu(b, day.id); }));
+    sec.appendChild(hd);
+    var grid = document.createElement('div'); grid.className = 'pills';
+    TEAMS.forEach(function(tm){ grid.appendChild(renderPill(day, tm)); });
+    sec.appendChild(grid);
+    return sec;
+  }
+  function renderPill(day, tm){
+    var key = pk(day.id, tm), n = TEAMS.indexOf(tm) + 1;
+    var p = document.createElement('article');
+    p.className = 'pill'; p.dataset.team = tm; p.dataset.key = key;
+    var hd = document.createElement('div'); hd.className = 'pillhd';
+    hd.appendChild(mk('tname', 'texts/' + tm + '.name', n + ' komandos pavadinimas', teamFallback(tm)));
+    var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.hidden = true;
+    hd.appendChild(cnt); p.appendChild(hd);
+    var ch = document.createElement('div'); ch.className = 'colhd'; ch.setAttribute('aria-hidden', 'true');
+    COLS.forEach(function(c){ var s = document.createElement('span'); s.className = 'h-' + c[0]; s.textContent = c[1]; ch.appendChild(s); });
+    var sa = document.createElement('span'); sa.className = 'h-act'; ch.appendChild(sa);
+    p.appendChild(ch);
+    var body = document.createElement('div'); body.className = 'rows';
+    (layout.rows[key] || []).forEach(function(rid){ body.appendChild(renderRow(key, rid)); });
+    var em = document.createElement('div'); em.className = 'empty'; em.hidden = true;
+    if (editable) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'addrow'; b.textContent = '+ Pridėti eilutę';
+      b.addEventListener('click', function(){ addRow(key, null, 1); });
+      em.appendChild(b);
+    } else em.textContent = 'Darbų nėra.';
+    body.appendChild(em);
+    p.appendChild(body);
+    var ft = null;
+    if (editable) {
+      ft = document.createElement('div'); ft.className = 'pillft'; ft.hidden = true;
+      var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'addrow'; ab.textContent = '+ Pridėti eilutę';
+      ab.addEventListener('click', function(){ addRow(key, null, 1); });
+      ft.appendChild(ab); p.appendChild(ft);
+    }
+    pills[key] = { el:p, body:body, cnt:cnt, empty:em, foot:ft, hd:ch };
+    return p;
+  }
+  function rowName(rid){ return (val('texts/' + rid + '.name') || val('texts/' + rid + '.time') || 'nauja eilutė').split('\n')[0]; }
+  function renderRow(key, rid){
+    var row = document.createElement('div'); row.className = 'row'; row.dataset.row = rid;
+    var name = rowName(rid), k = 'texts/' + rid + '.';
+    var tk = document.createElement('button');
+    tk.type = 'button'; tk.className = 'tick'; tk.setAttribute('role', 'checkbox');
+    tk.setAttribute('aria-label', 'Padaryta, ' + name);
+    tk.innerHTML = '<span class="box">' + CHECK + '</span>';
+    tk.addEventListener('click', function(){ toggleTick(rid); });
+    row.appendChild(tk);
+    function cell(cls){ var c = document.createElement('div'); c.className = cls; row.appendChild(c); return c; }
+    cell('c-time').appendChild(mk('t', k + 'time', 'Laikas, ' + name, 'Laikas'));
+    var cs = cell('c-stop');
+    cs.appendChild(mk('nm', k + 'name', 'Vieta, ' + name, 'Vieta'));
+    cs.appendChild(mk('dt', k + 'details', 'Adresas, telefonas, ' + name, 'Adresas, telefonas'));
+    var cj = cell('c-job');
+    cj.appendChild(mk('jb', k + 'job', 'Darbas, ' + name, 'Darbas'));
+    cj.appendChild(mk('ck', k + 'check', 'Pastabos, ' + name, 'Pastabos'));
+    var cp = cell('c-photos');
+    cp.appendChild(mk('ph', 'photos/' + rid, 'Nuotraukos, ' + name, 'Ką nufotografuoti'));
+    cp.appendChild(picStrip(rid));
+    if (editable) {
+      var ca = cell('c-act');
+      ca.appendChild(gripBtn(key, rid, name));
+      ca.appendChild(kebab('Eilutės meniu, ' + name, function(b){ rowMenu(b, key, rid); }));
+    }
+    return row;
+  }
+  /* a row nobody has written in yet is only shown to the editor */
+  var ROW_FIELDS = ['time', 'name', 'details', 'job', 'check'];
+  function rowBlank(rid){
+    for (var i = 0; i < ROW_FIELDS.length; i++) if (val('texts/' + rid + '.' + ROW_FIELDS[i]).trim()) return false;
+    if (val('photos/' + rid).trim()) return false;
+    for (var k in pics) if (pics[k].row === rid) return false;
+    for (var u in uploading) if (uploading[u] === rid) return false;
+    return true;
+  }
+  function rowKey(rid){ for (var k in layout.rows) if (layout.rows[k].indexOf(rid) >= 0) return k; return null; }
+  function refreshPill(key){
+    var p = pills[key]; if (!p) return;
+    var rows = [].slice.call(p.body.querySelectorAll('.row[data-row]')), shown = [], done = 0, total = 0;
+    rows.forEach(function(r){
+      var rid = r.dataset.row, blank = rowBlank(rid), d = ticks[rid] === true;
+      r.classList.toggle('blank', blank);
+      r.classList.toggle('done', d);
+      r.querySelector('.tick').setAttribute('aria-checked', d ? 'true' : 'false');
+      if (editable || !blank) shown.push(r);
+      if (!blank) { total++; if (d) done++; }
+    });
+    rows.forEach(function(r){ r.classList.toggle('is-first', r === shown[0]); r.classList.toggle('is-last', r === shown[shown.length - 1]); });
+    p.empty.hidden = shown.length > 0;
+    if (p.foot) p.foot.hidden = !shown.length;
+    p.hd.style.display = shown.length ? '' : 'none';
+    p.cnt.hidden = !total;
+    p.cnt.textContent = done + '/' + total;
+    p.cnt.classList.toggle('all', total > 0 && done === total);
+    p.cnt.setAttribute('aria-label', 'Padaryta ' + done + ' iš ' + total);
+  }
+
+  /* ---------- ticks: anyone can mark a job done; saved live for everyone ---------- */
+  function paintTick(rid){ var k = rowKey(rid); if (k) refreshPill(k); }
+  function toggleTick(rid){
+    if (!db) return;
+    var v = ticks[rid] !== true;
+    ticks[rid] = v; paintTick(rid);
+    var n = tickPend[rid] = (tickPend[rid] || 0) + 1;
+    ensureUser().then(function(){ return FS.tick(rid, v); }).then(function(){
+      if (tickPend[rid] !== n) return;
+      delete tickPend[rid];
+      if (has(srvTicks, rid) && srvTicks[rid] !== ticks[rid]) { ticks[rid] = srvTicks[rid]; paintTick(rid); }
+    }, function(e){
+      if (tickPend[rid] !== n) return;
+      delete tickPend[rid];
+      ticks[rid] = srvTicks[rid] === true; paintTick(rid);
+      var c = e && e.code;
+      say((c === 'auth/operation-not-allowed' || c === 'auth/admin-restricted-operation') ? 'Anoniminis prisijungimas dar neįjungtas Firebase nustatymuose.' : 'Nepavyko pažymėti. Bandykite dar kartą.', 'err');
+    });
+  }
+  function listenTicks(){
+    fb.onSnapshot(fb.collection(boardRef, 'ticks'), function(snap){
+      snap.docChanges().forEach(function(ch){
+        var id = ch.doc.id, d = ch.type === 'removed' ? null : ch.doc.data();
+        srvTicks[id] = !!(d && d.done === true);
+        if (tickPend[id] || ticks[id] === srvTicks[id]) return;
+        ticks[id] = srvTicks[id]; paintTick(id);
+      });
+    }, function(){});
+  }
+
+  /* ---------- menus ---------- */
+  var menu = document.getElementById('menu'), menuFor = null, menuY = 0;
+  function openMenu(btn, items){
+    closeMenu();
+    menu.innerHTML = '';
+    items.forEach(function(it){
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.label;
+      if (it.danger) b.className = 'danger';
+      if (it.disabled) b.disabled = true;
+      b.addEventListener('click', function(){ closeMenu(); it.run(); });
+      menu.appendChild(b);
+    });
+    menu.hidden = false; menuFor = btn; btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+    var x = Math.min(window.innerWidth - mw - 8, Math.max(8, r.right - mw));
+    var y = r.bottom + 4;
+    if (y + mh > window.innerHeight - 8) y = Math.max(8, r.top - mh - 4);
+    menu.style.left = x + 'px'; menu.style.top = y + 'px';
+    menuY = window.scrollY;
+    var first = menu.querySelector('button:not([disabled])');
+    if (first) first.focus({ preventScroll:true });
+  }
+  function closeMenu(){
+    if (menu.hidden) return;
+    menu.hidden = true;
+    if (menuFor) menuFor.setAttribute('aria-expanded', 'false');
+    menuFor = null;
+  }
+  document.addEventListener('pointerdown', function(ev){
+    if (menu.hidden) return;
+    if (menu.contains(ev.target) || (menuFor && menuFor.contains(ev.target))) return;
+    closeMenu();
+  }, true);
+  document.addEventListener('keydown', function(ev){
+    if (ev.key === 'Escape' && !menu.hidden) { var b = menuFor; closeMenu(); if (b) b.focus(); }
+  });
+  /* close only on a real scroll: a tap right after a flick, or a page that settles, keeps the menu open */
+  window.addEventListener('scroll', function(ev){ if (!menu.hidden && !menu.contains(ev.target) && Math.abs(window.scrollY - menuY) > 60) closeMenu(); }, true);
+  window.addEventListener('resize', closeMenu);
+
+  function rowMenu(btn, key, rid){
+    var items = [
+      { label:'Pridėti eilutę aukščiau', run:function(){ addRow(key, rid, 0); } },
+      { label:'Pridėti eilutę žemiau', run:function(){ addRow(key, rid, 1); } }
+    ];
+    var dayId = key.slice(0, key.lastIndexOf('_')), cur = key.slice(key.lastIndexOf('_') + 1);
+    TEAMS.forEach(function(tm){
+      if (tm !== cur) items.push({ label:'Perkelti į: ' + teamName(tm), run:function(){ moveRow(rid, key, pk(dayId, tm)); } });
+    });
+    items.push({ label:'Ištrinti eilutę', danger:true, run:function(){ delRow(key, rid); } });
+    openMenu(btn, items);
+  }
+  function dayMenu(btn, dayId){
+    var i = dayIndex(dayId);
+    openMenu(btn, [
+      { label:'Pridėti dieną aukščiau', run:function(){ addDay(dayId, 0); } },
+      { label:'Pridėti dieną žemiau', run:function(){ addDay(dayId, 1); } },
+      { label:'Perkelti aukštyn', disabled: i <= 0, run:function(){ moveDay(dayId, -1); } },
+      { label:'Perkelti žemyn', disabled: i >= layout.days.length - 1, run:function(){ moveDay(dayId, 1); } },
+      { label:'Ištrinti dieną', danger:true, disabled: layout.days.length < 2, run:function(){ delDay(dayId); } }
+    ]);
+  }
+
+  /* ---------- rows and days ---------- */
+  function newId(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function focusRow(rid){
+    var r = document.querySelector('.row[data-row="' + rid + '"]');
+    var t = r && r.querySelector('textarea');
+    if (t && t.offsetParent) { t.focus({ preventScroll:true }); t.scrollIntoView({ block:'nearest' }); }
+  }
+  function addRow(key, refId, after){
+    var list = layout.rows[key] || (layout.rows[key] = []), i = refId ? list.indexOf(refId) : list.length - 1;
+    var id = newId('r');
+    list.splice(i < 0 ? list.length : i + (after ? 1 : 0), 0, id);
+    saveLayout(); render(); focusRow(id);
+  }
+  function delRow(key, rid){
+    var list = layout.rows[key], i = list ? list.indexOf(rid) : -1;
+    if (i < 0) return;
+    list.splice(i, 1); saveLayout(); render();
+    toast('Eilutė ištrinta.', function(){
+      var l = layout.rows[key];
+      if (l && !rowKey(rid)) { l.splice(Math.min(i, l.length), 0, rid); saveLayout(); render(); focusRow(rid); }
+    });
+  }
+  function moveRow(rid, from, to){
+    var a = layout.rows[from], b = layout.rows[to] || (layout.rows[to] = []), i = a ? a.indexOf(rid) : -1;
+    if (i < 0 || from === to) return;
+    a.splice(i, 1); b.push(rid); saveLayout(); render();
+    toast('Eilutė perkelta.', function(){
+      var j = layout.rows[to] ? layout.rows[to].indexOf(rid) : -1;
+      if (j < 0 || !layout.rows[from]) return;
+      layout.rows[to].splice(j, 1); layout.rows[from].splice(Math.min(i, layout.rows[from].length), 0, rid); saveLayout(); render();
+    });
+  }
+  function dayIndex(id){ for (var i = 0; i < layout.days.length; i++) if (layout.days[i].id === id) return i; return -1; }
+  var WD = ['sekmadienis','pirmadienis','antradienis','trečiadienis','ketvirtadienis','penktadienis','šeštadienis'];
+  var MO = ['sausio','vasario','kovo','balandžio','gegužės','birželio','liepos','rugpjūčio','rugsėjo','spalio','lapkričio','gruodžio'];
+  function dateLt(d){ var w = WD[d.getDay()]; return w.charAt(0).toUpperCase() + w.slice(1) + ', ' + MO[d.getMonth()] + ' ' + d.getDate() + ' d.'; }
+  function todayLt(){ return dateLt(new Date()); }
+  function parseLt(s){                       /* "Pirmadienis, gruodžio 14 d." -> a date near today */
+    var m = new RegExp('(' + MO.join('|') + ')\\s+(\\d{1,2})', 'i').exec(String(s || ''));
+    if (!m) return null;
+    var mo = MO.indexOf(m[1].toLowerCase()), dd = +m[2], now = new Date(), best = null;
+    [-1, 0, 1].forEach(function(dy){
+      var d = new Date(now.getFullYear() + dy, mo, dd, 12);
+      if (d.getMonth() !== mo) return;
+      if (!best || Math.abs(d - now) < Math.abs(best - now)) best = d;
+    });
+    return best;
+  }
+  function addDay(refId, after){
+    var i = refId ? dayIndex(refId) : layout.days.length - 1, id = newId('d');
+    var ref = layout.days[i], base = ref ? parseLt(val('texts/' + ref.id + '.title')) : null, d;
+    if (base) d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + (after ? 1 : -1), 12);
+    else { d = new Date(); if (ref && after) d.setDate(d.getDate() + 1); }
+    layout.days.splice(i < 0 ? layout.days.length : i + (after ? 1 : 0), 0, { id:id });
+    TEAMS.forEach(function(tm){ layout.rows[pk(id, tm)] = [newId('r')]; });
+    var key = 'texts/' + id + '.title';
+    text[key] = dateLt(d); schedule(key, 0);
+    saveLayout(); render();
+    var t = els[key] && els[key][0];
+    if (t && t.tagName === 'TEXTAREA') { t.focus({ preventScroll:true }); t.select(); t.scrollIntoView({ block:'center' }); }
+  }
+  function moveDay(dayId, dir){
+    var i = dayIndex(dayId), j = i + dir;
+    if (i < 0 || j < 0 || j >= layout.days.length) return;
+    var d = layout.days.splice(i, 1)[0]; layout.days.splice(j, 0, d);
+    saveLayout(); render();
+    var sec = document.querySelector('section.day[data-day="' + dayId + '"]'); if (sec) sec.scrollIntoView({ block:'nearest' });
+  }
+  function delDay(dayId){
+    if (layout.days.length < 2) return;
+    var i = dayIndex(dayId); if (i < 0) return;
+    var d = layout.days[i], keep = {};
+    TEAMS.forEach(function(tm){ var k = pk(dayId, tm); keep[k] = (layout.rows[k] || []).slice(); delete layout.rows[k]; });
+    layout.days.splice(i, 1); saveLayout(); render();
+    toast('Diena ištrinta.', function(){
+      if (dayIndex(d.id) >= 0) return;
+      layout.days.splice(Math.min(i, layout.days.length), 0, d);
+      for (var k in keep) layout.rows[k] = keep[k].filter(function(rid){ return !rowKey(rid); });
+      saveLayout(); render();
+    });
+  }
+
+  /* ---------- drag rows (mouse, finger, pen); arrow keys on the handle also move ---------- */
+  function gripBtn(key, rid, name){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'grip'; b.innerHTML = GRIP;
+    b.setAttribute('aria-label', 'Perkelti eilutę, ' + name + '. Tempkite arba naudokite rodykles.');
+    b.addEventListener('pointerdown', function(ev){ startDrag(ev, b, key, rid); });
+    b.addEventListener('keydown', function(ev){
+      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault();
+      var l = layout.rows[key], i = l.indexOf(rid), j = i + (ev.key === 'ArrowUp' ? -1 : 1);
+      if (i < 0 || j < 0 || j >= l.length) return;
+      l.splice(i, 1); l.splice(j, 0, rid); saveLayout(); render();
+      var g = document.querySelector('.row[data-row="' + rid + '"] .grip'); if (g) g.focus();
+    });
+    b.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+    return b;
+  }
+  function startDrag(ev, handle, key, rid){
+    if (locked || drag || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    ev.preventDefault();
+    closeMenu();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    var row = handle.closest('.row');
+    var ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    var label = (clean(val('texts/' + rid + '.time')) + '   ' + clean(val('texts/' + rid + '.name'))).replace(/\n[\s\S]*/, '').trim();
+    ghost.textContent = label || 'Eilutė';
+    var line = document.createElement('div'); line.className = 'dropline';
+    document.body.appendChild(ghost); document.body.appendChild(line);
+    document.body.classList.add('is-dragging');
+    row.classList.add('dragging');
+    drag = { id:rid, from:key, row:row, ghost:ghost, line:line, handle:handle, pid:ev.pointerId, touch: ev.pointerType !== 'mouse',
+             x:ev.clientX, y:ev.clientY, target:null, raf:0 };
+    try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+    handle.addEventListener('pointermove', onDragMove);
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', cancelDrag);
+    placeGhost(); findTarget();
+    drag.raf = requestAnimationFrame(autoScroll);
+  }
+  function onDragMove(ev){
+    if (!drag || ev.pointerId !== drag.pid) return;
+    ev.preventDefault();
+    drag.x = ev.clientX; drag.y = ev.clientY;
+    placeGhost(); findTarget();
+  }
+  function placeGhost(){
+    var gx = Math.max(8, Math.min(window.innerWidth - drag.ghost.offsetWidth - 8, drag.x - (drag.touch ? drag.ghost.offsetWidth / 2 : -14)));
+    var gy = drag.y - (drag.touch ? 64 : 16);
+    drag.ghost.style.transform = 'translate(' + gx + 'px,' + gy + 'px)';
+  }
+  function findTarget(){                     /* the nearest pill on screen (any team, any day), and the gap between its rows */
+    var x = drag.x, y = drag.y, best = null;
+    for (var key in pills) {
+      var p = pills[key]; if (!p.el.offsetParent) continue;
+      var pr = p.el.getBoundingClientRect(), br = p.body.getBoundingClientRect();
+      var dx = x < pr.left ? pr.left - x : (x > pr.right ? x - pr.right : 0);
+      var dy = y < pr.top ? pr.top - y : (y > pr.bottom ? y - pr.bottom : 0);
+      var dist = dx * 3 + dy;
+      if (best && dist >= best.dist) continue;
+      var rows = [].filter.call(p.body.querySelectorAll('.row[data-row]'), function(t){ return t !== drag.row; });
+      var idx = 0;
+      for (var i = 0; i < rows.length; i++) { var rr = rows[i].getBoundingClientRect(); if (y > rr.top + rr.height / 2) idx = i + 1; }
+      var ly = !rows.length ? br.top + 4 : (idx >= rows.length ? rows[rows.length - 1].getBoundingClientRect().bottom : rows[idx].getBoundingClientRect().top);
+      best = { dist:dist, key:key, idx:idx, ly:ly, left:pr.left, width:pr.width };
+    }
+    drag.target = best;
+    if (!best) { drag.line.style.display = 'none'; return; }
+    drag.line.style.display = 'block';
+    drag.line.style.top = best.ly + 'px'; drag.line.style.left = (best.left + 8) + 'px'; drag.line.style.width = Math.max(0, best.width - 16) + 'px';
+  }
+  function autoScroll(){
+    if (!drag) return;
+    var H = window.innerHeight, edge = 80, v = 0;
+    if (drag.y < edge) v = -Math.ceil((edge - drag.y) / 5);
+    else if (drag.y > H - edge) v = Math.ceil((drag.y - (H - edge)) / 5);
+    if (v) { window.scrollBy(0, v); findTarget(); }
+    drag.raf = requestAnimationFrame(autoScroll);
+  }
+  function stopDrag(){
+    var d = drag; if (!d) return null;
+    cancelAnimationFrame(d.raf);
+    d.handle.removeEventListener('pointermove', onDragMove);
+    d.handle.removeEventListener('pointerup', endDrag);
+    d.handle.removeEventListener('pointercancel', cancelDrag);
+    try { d.handle.releasePointerCapture(d.pid); } catch (e) {}
+    d.ghost.remove(); d.line.remove();
+    document.body.classList.remove('is-dragging');
+    d.row.classList.remove('dragging');
+    drag = null;
+    return d;
+  }
+  function endDrag(ev){
+    if (!drag || ev.pointerId !== drag.pid) return;
+    var d = stopDrag(), t = d.target;
+    var src = layout.rows[d.from], i = src ? src.indexOf(d.id) : -1;
+    if (!t || i < 0 || !layout.rows[t.key] || (t.key === d.from && t.idx === i)) { if (renderLater) render(); return; }
+    src.splice(i, 1);
+    layout.rows[t.key].splice(Math.min(t.idx, layout.rows[t.key].length), 0, d.id);
+    saveLayout(); render();
+    var row = document.querySelector('.row[data-row="' + d.id + '"]');
+    if (row) { row.classList.add('moved'); setTimeout(function(){ row.classList.remove('moved'); }, 1000); }
+  }
+  function cancelDrag(){ stopDrag(); if (renderLater) render(); }
+
+  /* ---------- photos: shrunk on the phone, kept in the page's database ---------- */
+  function picsFor(rid){
+    return Object.keys(pics).filter(function(k){ return pics[k].row === rid; })
+      .map(function(k){ return { id:k, p:pics[k] }; }).sort(function(a, b){ return a.p.at - b.p.at; });
+  }
+  function picStrip(rid){
+    var w = document.createElement('div'); w.className = 'pics';
+    strips[rid] = w; fillStrip(rid, true);
+    return w;
+  }
+  function fillStrip(rid, quiet){
+    var w = strips[rid]; if (!w) return;
+    w.innerHTML = '';
+    var list = picsFor(rid);
+    list.forEach(function(x, i){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pic'; b.setAttribute('aria-label', 'Nuotrauka ' + (i + 1) + ' iš ' + list.length);
+      var im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.src = x.p.th;
+      b.appendChild(im);
+      b.addEventListener('click', function(){ openPic(x.id); });
+      w.appendChild(b);
+    });
+    Object.keys(uploading).forEach(function(k){
+      if (uploading[k] !== rid) return;
+      var s = document.createElement('div'); s.className = 'pic busy'; s.setAttribute('aria-label', 'Įkeliama nuotrauka'); w.appendChild(s);
+    });
+    if (editable && !locked) {
+      var a = document.createElement('button');
+      a.type = 'button'; a.className = 'pic add'; a.innerHTML = CAM; a.setAttribute('aria-label', 'Pridėti nuotraukų');
+      a.addEventListener('click', function(){ pickPhotos(rid); });
+      w.appendChild(a);
+    }
+    w.hidden = !w.children.length;
+    if (!quiet) { var k = rowKey(rid); if (k) refreshPill(k); }
+  }
+  function pickPhotos(rid){
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+    inp.addEventListener('change', function(){
+      var files = [].slice.call(inp.files || []); inp.remove();
+      files.forEach(function(f){ addPic(rid, f); });
+    });
+    document.body.appendChild(inp); inp.click();
+  }
+  function shrink(file){
+    return new Promise(function(res, rej){
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function(){
+        URL.revokeObjectURL(url);
+        var W0 = img.naturalWidth, H0 = img.naturalHeight;
+        function draw(max){
+          var k = Math.min(1, max / Math.max(W0, H0)), w = Math.max(1, Math.round(W0 * k)), h = Math.max(1, Math.round(H0 * k));
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+          return c;
+        }
+        var th = draw(360).toDataURL('image/jpeg', 0.7), dims = [1600, 1400, 1200, 1000, 820], qs = [0.8, 0.7, 0.6, 0.5];
+        for (var i = 0; i < dims.length; i++) {
+          var c = draw(dims[i]);
+          for (var j = 0; j < qs.length; j++) { var d = c.toDataURL('image/jpeg', qs[j]); if (d.length <= 700000) { res({ data:d, th:th, w:c.width, h:c.height }); return; } }
+        }
+        rej(new Error('big'));
+      };
+      img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  function addPic(rid, file){
+    if (!db || locked) return;
+    var tmp = newId('u'); uploading[tmp] = rid; fillStrip(rid);
+    say('Įkeliama nuotrauka…');
+    var id = null;
+    shrink(file).then(function(r){
+      id = newId('p');
+      var doc = { row:rid, th:r.th, w:r.w, h:r.h, at:Date.now() };
+      pics[id] = doc; delete uploading[tmp]; fillStrip(rid);
+      return FS.addPic(id, doc, r.data);
+    }).then(function(){ if (!Object.keys(uploading).length) say('Nuotrauka išsaugota ' + hhmm() + '.', 'ok'); }, function(e){
+      delete uploading[tmp]; if (id) delete pics[id]; fillStrip(rid);
+      var c = e && e.code;
+      say(c === 'resource-exhausted' ? 'Nebėra vietos nuotraukoms. Ištrinkite senų.' :
+          (e && e.message === 'decode') ? 'Nepavyko atidaryti nuotraukos. Bandykite JPG arba PNG.' : 'Nepavyko įkelti nuotraukos. Bandykite dar kartą.', 'err');
+    });
+  }
+  var lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg'), lbDel = document.getElementById('lbDel'), lbId = null, lbFrom = null;
+  function openPic(id){
+    if (!pics[id]) return;
+    lbId = id; lbFrom = document.activeElement;
+    lbImg.src = pics[id].th; lbDel.hidden = !(editable && !locked);
+    lb.hidden = false; document.getElementById('lbClose').focus();
+    FS.full(id).then(function(src){ if (src && lbId === id) lbImg.src = src; });
+  }
+  function closePic(){ if (lb.hidden) return; lb.hidden = true; lbImg.removeAttribute('src'); lbId = null; if (lbFrom && lbFrom.focus) lbFrom.focus({ preventScroll:true }); }
+  document.getElementById('lbClose').addEventListener('click', closePic);
+  lb.addEventListener('click', function(ev){ if (ev.target === lb) closePic(); });
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && !lb.hidden) closePic(); });
+  lbDel.addEventListener('click', function(){
+    var id = lbId, p = pics[id]; if (!p || !db) return;
+    closePic(); delete pics[id]; fillStrip(p.row);
+    var keep = null;
+    FS.full(id).then(function(f){ keep = f; return FS.delPic(id); }).then(function(){}, function(){ pics[id] = p; fillStrip(p.row); say('Nepavyko ištrinti nuotraukos.', 'err'); });
+    toast('Nuotrauka ištrinta.', function(){ pics[id] = p; fillStrip(p.row); FS.addPic(id, p, keep || p.th).then(function(){ say('Nuotrauka grąžinta ' + hhmm() + '.', 'ok'); }, function(){ say('Nepavyko grąžinti nuotraukos.', 'err'); }); });
+  });
+  function onPic(id, d, removed){
+    var old = pics[id] ? pics[id].row : null;
+    if (removed) delete pics[id];
+    else if (d && typeof d.row === 'string' && typeof d.th === 'string' && d.th.indexOf('data:image/') === 0) pics[id] = { row:d.row, th:d.th, w:d.w || 0, h:d.h || 0, at:d.at || 0 };
+    else return;
+    if (old && old !== (pics[id] && pics[id].row)) fillStrip(old);
+    if (pics[id]) fillStrip(pics[id].row);
+    if (removed && old) fillStrip(old);
+    if (removed && lbId === id) closePic();
+  }
+
+  /* ---------- undo toast ---------- */
+  var toastEl = document.getElementById('toast'), toastTimer = 0, undoFn = null;
+  function toast(msg, undo){
+    document.getElementById('toastMsg').textContent = msg;
+    undoFn = undo; toastEl.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 8000);
+  }
+  function hideToast(){ toastEl.hidden = true; undoFn = null; }
+  document.getElementById('undo').addEventListener('click', function(){ var f = undoFn; hideToast(); if (f) f(); });
+
+  /* ---------- status ---------- */
+  var statusEl = document.getElementById('status');
+  function say(t, state){ statusEl.textContent = t; statusEl.dataset.state = state || ''; }
+  function hhmm(){ var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  /* ---------- saving: one write at a time per field ---------- */
+  var pend = {};
+  function layoutData(){
+    var rows = {};
+    layout.days.forEach(function(d){ TEAMS.forEach(function(tm){ var k = pk(d.id, tm); rows[k] = (layout.rows[k] || []).slice(); }); });
+    return { days: layout.days.map(function(d){ return { id:d.id }; }), rows: rows, at: Date.now() };
+  }
+  function busy(except){ for (var k in pend) if (k !== except && (pend[k].dirty || pend[k].inflight)) return true; return false; }
+  function schedule(path, ms){
+    var p = pend[path] || (pend[path] = { timer:0, inflight:false, dirty:false, tries:0 });
+    p.dirty = true; clearTimeout(p.timer);
+    p.timer = setTimeout(function(){ flush(path); }, ms == null ? 700 : ms);
+  }
+  function flush(path){
+    var p = pend[path];
+    if (!p || !p.dirty || locked || !db || p.inflight) return;
+    clearTimeout(p.timer); p.dirty = false; p.inflight = true;
+    say('Saugoma…');
+    FS.save(path).then(function(){
+      p.tries = 0;
+      if (!p.dirty && !busy(path)) say('Išsaugota ' + hhmm() + '.', 'ok');
+    }, function(e){
+      var c = e && e.code;
+      if (c === 'permission-denied' || c === 'unauthenticated') {
+        lock('Ši paskyra redaguoti negali.');
+      } else if (p.tries < 1) {
+        p.tries++; p.dirty = true; say('Nepavyko išsaugoti. Bandau dar kartą…', 'err');
+        clearTimeout(p.timer); p.timer = setTimeout(function(){ flush(path); }, 1500 + Math.random() * 1500);
+      } else {
+        p.tries = 0; p.dirty = true; say('Nepavyko išsaugoti. Pakeiskite ką nors, ir bus bandoma vėl.', 'err');
+      }
+    }).then(function(){
+      p.inflight = false;
+      if (p.dirty && !locked && p.tries === 0) schedule(path, 400);
+    });
+  }
+  function saveLayout(){ schedule('layout/sheet', 0); }
+  function onInput(ev){
+    var t = ev.target, key = t.dataset.key;
+    if (locked) return;
+    if (ONE_LINE[t.dataset.kind] && /[\r\n]/.test(t.value)) { var p = t.selectionStart; t.value = t.value.replace(/[\r\n]+/g, ' '); try { t.setSelectionRange(p, p); } catch (e) {} }
+    text[key] = t.value; fit(t); dress(t, t.value);
+    (els[key] || []).forEach(function(o){ if (o !== t) setEl(o, t.value); });
+    after(key);
+    say('Saugoma…'); schedule(key);
+  }
+  function onBlur(ev){ var key = ev.target.dataset.key, p = pend[key]; if (p && p.dirty && !locked) flush(key); }
+
+  /* ---------- incoming changes ---------- */
+  function apply(key, v){
+    var p = pend[key];
+    if (p && (p.dirty || p.inflight)) return;
+    var list = els[key] || [];
+    for (var i = 0; i < list.length; i++) if (list[i] === document.activeElement) return;
+    if (v === null) { if (!has(text, key)) return; delete text[key]; }
+    else { if (has(text, key) && text[key] === v) return; text[key] = v; }
+    var now = val(key);
+    list.forEach(function(e){ setEl(e, now); });
+    after(key);
+  }
+  var ID = /^[A-Za-z0-9-]{1,40}$/;
+  function sanitize(d){
+    if (!d || !Array.isArray(d.days) || !d.rows || typeof d.rows !== 'object') return null;
+    var days = [], ds = {};
+    d.days.forEach(function(x){
+      if (x && typeof x.id === 'string' && ID.test(x.id) && !ds[x.id]) { ds[x.id] = 1; days.push({ id:x.id }); }
+    });
+    if (!days.length) return null;
+    var rows = {}, s = {};
+    days.forEach(function(day){
+      TEAMS.forEach(function(tm){
+        var k = pk(day.id, tm), src = Array.isArray(d.rows[k]) ? d.rows[k] : [];
+        rows[k] = src.filter(function(id){ if (typeof id === 'string' && ID.test(id) && !s[id]) { s[id] = 1; return true; } return false; });
+      });
+    });
+    return { days:days, rows:rows };
+  }
+  function onLayout(d){
+    var p = pend['layout/sheet'];
+    if (p && (p.dirty || p.inflight)) return;
+    var L = d ? sanitize(d) : clone(DEFAULT_LAYOUT);
+    if (!L || JSON.stringify(L) === JSON.stringify(layout)) return;
+    if (drag) { cancelDrag(); }
+    layout = L; render();
+  }
+  function seedIfEmpty(){                     /* a brand-new board: today, four teams, one empty row each */
+    if (boardExists !== false || seeded || !editable) return;
+    seeded = true;
+    layout = { days: [{ id:'d1' }], rows: {} };
+    TEAMS.forEach(function(tm){ layout.rows[pk('d1', tm)] = [newId('r')]; });
+    var o = {}; o['texts/d1.title'] = todayLt(); text['texts/d1.title'] = o['texts/d1.title'];
+    fb.setDoc(boardRef, { layout: layoutData(), t: o, at: fb.serverTimestamp() }, { merge: true }).then(function(){}, function(e){
+      var c = e && e.code; if (c === 'permission-denied' || c === 'unauthenticated') lock('Ši paskyra redaguoti negali.');
+    });
+    render();
+  }
+  function listenBoard(){
+    fb.onSnapshot(boardRef, { includeMetadataChanges: true }, function(snap){
+      var d = snap.exists() ? snap.data() : null;
+      if (!snap.metadata.fromCache) { boardExists = !!d; seedIfEmpty(); }
+      if (!(seeded && !d)) onLayout(d && d.layout ? d.layout : null);
+      var t = (d && d.t) || {}, k;
+      for (k in t) if (typeof t[k] === 'string') apply(k, t[k]);
+      for (k in seenKeys) if (!has(t, k)) apply(k, null);
+      seenKeys = t;
+      if (!editable) live(snap.metadata.fromCache);
+    }, function(){ say('Nebeatsinaujina. Perkraukite puslapį.', 'err'); });
+  }
+  function listenPics(){
+    fb.onSnapshot(fb.collection(boardRef, 'pics'), function(snap){
+      snap.docChanges().forEach(function(ch){ onPic(ch.doc.id, ch.type === 'removed' ? null : ch.doc.data(), ch.type === 'removed'); });
+    }, function(){});
+  }
+
+  /* ---------- modes ---------- */
+  var lastLive = 0;
+  function live(fromCache){
+    if (!db || editable) return;
+    if (fromCache === undefined) fromCache = !lastLive;
+    if (fromCache) say(lastLive ? 'Nėra ryšio. Rodoma ' + lastLive + ' versija.' : 'Jungiamasi…');
+    else { lastLive = hhmm(); say('Gyvai. Atnaujinta ' + lastLive + '.', 'live'); }
+  }
+  function lock(msg){ locked = true; document.getElementById('stopEdit').hidden = true; if (editable) { editable = false; render(); } if (msg) say(msg, 'ro'); else live(); }
+  function unlock(){ locked = false; editable = true; document.getElementById('stopEdit').hidden = false; render(); seedIfEmpty(); say('Viskas išsaugoma rašant. ⋯ mygtukai prideda, perkelia arba ištrina eilutes ir dienas.'); }
+
+  function clean(s){
+    return String(s || '').replace(/⁠/g, '').replace(/‑/g, '-').replace(/\r/g, '').replace(/[\uD800-\uDFFF]/g, '')
+      .replace(PHONE, function(m){ return m.replace(/ /g, ' '); });
+  }
+
+  /* ---------- start ---------- */
+  render();
+  var rz = 0;
+  window.addEventListener('resize', function(){ cancelAnimationFrame(rz); rz = requestAnimationFrame(fitAll); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+
+  /* ---------- who may edit: hidden way in, then Google sign-in (only Asta's account) ---------- */
+  function sha256hex(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+  function checkEditor(u){
+    if (!u || !u.email) return Promise.resolve(false);
+    return sha256hex(String(u.email).trim().toLowerCase()).then(function(h){ return EDITOR_HASHES.indexOf(h) >= 0; }, function(){ return false; });
+  }
+  var userIsEditor = false;
+  var authReady = null;
+  function startAuth(){
+    if (authReady) return authReady;
+    authReady = imp('firebase-auth.js').then(function(a){
+      authMod = a; auth = a.getAuth(fbApp);
+      return new Promise(function(res){
+        var first = true;
+        a.onAuthStateChanged(auth, function(u){
+          user = u;
+          checkEditor(u).then(function(ok){
+            userIsEditor = ok;
+            if (ok && getFlag()) { if (!editable) unlock(); }
+            else if (editable) lock('');
+            if (first) { first = false; res(); }
+          });
+        });
+      });
+    });
+    authReady.then(null, function(){ authReady = null; });
+    return authReady;
+  }
+  /* ticks need a signed-in visitor: a silent, anonymous one is enough */
+  var anon = null;
+  function ensureUser(){
+    return startAuth().then(function(){
+      if (user) return;
+      if (!anon) {
+        anon = authMod.signInAnonymously(auth).then(function(r){ user = r.user; anon = null; }, function(e){ anon = null; throw e; });
+      }
+      return anon;
+    });
+  }
+  var gate = document.getElementById('gate'), gateMsg = document.getElementById('gateMsg'), gateGo = document.getElementById('gateGo');
+  function openGate(){
+    if (!fbApp) return;
+    startAuth().then(function(){
+      if (userIsEditor) { if (editable) { setFlag(0); lock(''); } else { setFlag(1); unlock(); } return; }
+      gateMsg.textContent = ''; gateGo.disabled = false; gate.hidden = false; gateGo.focus();
+    }, function(){ say('Nepavyko atidaryti prisijungimo.', 'err'); });
+  }
+  gateGo.addEventListener('click', function(){
+    gateGo.disabled = true; gateMsg.textContent = '';
+    authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()).then(function(r){
+      return checkEditor(r.user).then(function(ok){
+        user = r.user; userIsEditor = ok;
+        if (ok) { setFlag(1); gate.hidden = true; if (!editable) unlock(); }
+        else { gateMsg.textContent = 'Ši Google paskyra negali redaguoti.'; setFlag(0); authMod.signOut(auth); gateGo.disabled = false; }
+      });
+    }, function(e){
+      var c = e && e.code; gateGo.disabled = false;
+      gateMsg.textContent = c === 'auth/popup-blocked' ? 'Naršyklė užblokavo langą. Leiskite iššokančius langus.' :
+        c === 'auth/unauthorized-domain' ? 'Šis adresas dar neleistas Firebase nustatymuose.' :
+        c === 'auth/operation-not-allowed' ? 'Google prisijungimas dar neįjungtas Firebase nustatymuose.' :
+        (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') ? '' : 'Nepavyko prisijungti.';
+    });
+  });
+  document.getElementById('gateClose').addEventListener('click', function(){ gate.hidden = true; });
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && !gate.hidden) gate.hidden = true; });
+  document.getElementById('stopEdit').addEventListener('click', function(){ setFlag(0); lock(''); });
+  /* PC: type "sarek" anywhere outside a text box */
+  var typed = '', typedAt = 0;
+  document.addEventListener('keydown', function(ev){
+    var t = ev.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || !ev.key || ev.key.length !== 1) return;
+    var now = Date.now(); if (now - typedAt > 2500) typed = ''; typedAt = now;
+    typed = (typed + ev.key.toLowerCase()).slice(-5);
+    if (typed === 'sarek') { typed = ''; openGate(); }
+  });
+  /* phone / iPad: hold the van logo for 10 seconds (a ring shows after 2) */
+  var mark = document.getElementById('mark'), holdT = 0, showT = 0;
+  function holdStop(){ clearTimeout(holdT); clearTimeout(showT); mark.classList.remove('holding'); }
+  mark.addEventListener('pointerdown', function(ev){
+    holdStop();
+    showT = setTimeout(function(){ mark.classList.add('holding'); }, 2000);
+    holdT = setTimeout(function(){ holdStop(); openGate(); }, 10000);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(n){ mark.addEventListener(n, holdStop); });
+  mark.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+
+  window.addEventListener('hashchange', function(){ location.reload(); });
+  if (!FIREBASE.apiKey) { lock('Puslapis dar neprijungtas prie duomenų bazės.'); return; }
+  if (!BOARD) { lock('Atidarykite visą nuorodą, kurią gavote.'); return; }
+  say('Jungiamasi…');
+  Promise.all([imp('firebase-app.js'), imp('firebase-firestore.js')]).then(function(m){
+    fb = Object.assign({}, m[0], m[1]);
+    fbApp = fb.initializeApp(FIREBASE);
+    var store;
+    try { store = fb.initializeFirestore(fbApp, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) }); }
+    catch (e) { store = fb.getFirestore(fbApp); }
+    boardRef = fb.doc(store, 'teams', BOARD);
+    db = FS;
+    listenBoard(); listenPics(); listenTicks();
+    if (getFlag()) startAuth(); else lock('');
+  }, function(){ lock('Nepavyko prisijungti. Patikrinkite internetą ir perkraukite puslapį.'); });
+})();
+</script>
+</body>
+</html>
