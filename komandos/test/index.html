@@ -398,6 +398,7 @@ textarea.tname::placeholder{color:var(--mute);opacity:1;font-weight:700}
   /* ---------- where the jobs live (Firebase) ---------- */
   var FIREBASE = { apiKey: 'AIzaSyAkTUThwZra308Xiu5NB1wXERfdObcAWkw', authDomain: 'sarek-darbai.firebaseapp.com', projectId: 'sarek-darbai',
     storageBucket: 'sarek-darbai.firebasestorage.app', messagingSenderId: '115315723867', appId: '1:115315723867:web:0e2bd84e22caea5efaf97e' };
+  var OPEN_EDIT = true;   // the TEST copy sets this true: everyone edits, no sign-in
   var EDITOR_HASHES = ['dd784fb2a318b8607b44f0ad14e86766d87f3d74832121968989276c348548db', 'a5da0978e9cd47e1da78cdfa8d1d50c4846ec9f307c4ba326ae36b82eaa86599'];   // Asta (SHA-256 of the Google email, lowercased and trimmed)
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   var fb = null, fbApp = null, boardRef = null, authMod = null, auth = null, user = null, boardExists = null, seeded = false, seenKeys = {};
@@ -1241,7 +1242,7 @@ textarea.tname::placeholder{color:var(--mute);opacity:1;font-weight:700}
   function unlock(){
     locked = false;
     if (!editable) { editable = true; render(); }
-    seedIfEmpty(); outBtn.hidden = false; noZoom();
+    seedIfEmpty(); outBtn.hidden = OPEN_EDIT; noZoom();
     statusEl.dataset.state = ''; live();
     for (var k in pend) if (pend[k].dirty) schedule(k, 0);
   }
@@ -1282,6 +1283,7 @@ textarea.tname::placeholder{color:var(--mute);opacity:1;font-weight:700}
   /* ---------- who may edit: hidden way in, then Google sign-in (only Asta's account) ---------- */
   function sha256hex(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
   function checkEditor(u){
+    if (OPEN_EDIT) return Promise.resolve(!!u);
     if (!u || !u.email) return Promise.resolve(false);
     return sha256hex(String(u.email).trim().toLowerCase()).then(function(h){ return EDITOR_HASHES.indexOf(h) >= 0; }, function(){ return false; });
   }
@@ -1378,7 +1380,8 @@ textarea.tname::placeholder{color:var(--mute);opacity:1;font-weight:700}
     boardRef = fb.doc(store, 'teamstest', BOARD);
     db = FS;
     listenBoard(); listenPics(); listenTicks();
-    if (getFlag()) startAuth(); else lock('');
+    if (OPEN_EDIT) { setFlag(1); lock(''); ensureUser().then(null, function(){ say('Nepavyko įjungti redagavimo. Perkraukite puslapį.', 'err'); }); }
+    else if (getFlag()) startAuth(); else lock('');
   }, function(){ lock('Nepavyko prisijungti. Patikrinkite internetą ir perkraukite puslapį.'); });
 })();
 </script>
