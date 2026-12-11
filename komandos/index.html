@@ -60,8 +60,14 @@ div.f.ro:empty{display:none}
 .status[data-state="ok"]{color:var(--pick-ink)}
 .status[data-state="err"]{color:var(--danger)}
 .status[data-state="live"]::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--ok);vertical-align:1px}
-.stopedit{display:inline-block;margin:4px 0 0 58px;padding:6px 0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
-.stopedit[hidden]{display:none}
+.editbtn{display:inline-flex;align-items:center;justify-content:center;min-width:150px;min-height:42px;margin:10px 0 0;padding:8px 22px;border:1.5px solid var(--line);border-radius:10px;
+  background:var(--paper);color:var(--ink);font:inherit;font-size:15px;font-weight:800;font-stretch:88%;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.editbtn:hover{border-color:var(--pick);color:var(--pick-ink)}
+.editbtn.save{background:var(--pick);border-color:var(--pick);color:#16110a}
+.editbtn.save:hover{filter:brightness(1.08);color:#16110a}
+.editbtn:disabled{opacity:.7;cursor:progress}
+.editbtn:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.editbtn[hidden]{display:none}
 
 /* info for every team */
 .infobox{margin-top:18px;max-width:760px;padding:12px 16px 14px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--pick);border-radius:12px}
@@ -277,7 +283,8 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   :root{--rail:46px}
   .wrap{padding:16px 12px 96px}
   .title{font-size:26px}
-  .status,.stopedit{margin-left:0}
+  .status{margin-left:0}
+  .editbtn{width:100%}
   .infobox{margin-top:12px;max-width:none}
   .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:sticky;top:0;z-index:12;margin:10px -12px 0;padding:8px 12px;
     background:var(--page);border-bottom:1px solid var(--line)}
@@ -312,7 +319,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     <div class="hdr" id="hdr"></div>
   </header>
   <p class="status" id="status" role="status" aria-live="polite"></p>
-  <button type="button" class="stopedit" id="stopEdit" hidden>Baigti redaguoti</button>
+  <button type="button" class="editbtn" id="editBtn" hidden>Redaguoti</button>
   <section class="infobox" id="info" aria-label="Informacija visoms komandoms" hidden></section>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Komandos"></nav>
   <div id="days"></div>
@@ -1167,8 +1174,38 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     if (fromCache) say(lastLive ? 'Nėra ryšio. Rodoma ' + lastLive + ' versija.' : 'Jungiamasi…');
     else { lastLive = hhmm(); say('Gyvai. Atnaujinta ' + lastLive + '.', 'live'); }
   }
-  function lock(msg){ locked = true; document.getElementById('stopEdit').hidden = true; if (editable) { editable = false; render(); } if (msg) say(msg, 'ro'); else live(); }
-  function unlock(){ locked = false; editable = true; document.getElementById('stopEdit').hidden = false; render(); seedIfEmpty(); say('Viskas išsaugoma rašant. ⋯ mygtukai prideda, perkelia arba ištrina eilutes ir dienas.'); }
+  function lock(msg){ locked = true; if (editable) { editable = false; render(); } editBtnSync(); if (msg) say(msg, 'ro'); else live(); }
+  function unlock(){ locked = false; editable = true; render(); seedIfEmpty(); editBtnSync(); say('Redaguojate. Baigę spauskite „Išsaugoti“. ⋯ mygtukai prideda, perkelia arba ištrina eilutes ir dienas.'); }
+  /* the EDIT / SAVE button under the title */
+  var editBtn = document.getElementById('editBtn'), saving = false;
+  function wasEditor(){ try { return localStorage.getItem('sarek_teams_was') === '1'; } catch (e) { return false; } }
+  function editBtnSync(){
+    if (editable) try { localStorage.setItem('sarek_teams_was', '1'); } catch (e) {}
+    editBtn.hidden = !fbApp || (!editable && window.matchMedia('(max-width:759.98px)').matches && !wasEditor());
+    editBtn.classList.toggle('save', editable);
+    editBtn.disabled = saving;
+    editBtn.textContent = saving ? 'Saugoma…' : editable ? 'Išsaugoti' : 'Redaguoti';
+  }
+  function saveAndClose(){
+    if (saving) return;
+    saving = true; editBtnSync();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    for (var k in pend) if (pend[k].dirty) flush(k);
+    var t0 = Date.now();
+    (function wait(){
+      var failed = false; for (var k in pend) if (pend[k].dirty && !pend[k].inflight && !pend[k].timer) failed = true;
+      if (busy() && Date.now() - t0 < 15000) { for (var j in pend) if (pend[j].dirty && !pend[j].inflight) flush(j); setTimeout(wait, 250); return; }
+      saving = false;
+      if (busy()) { editBtnSync(); say('Nepavyko išsaugoti visko. Patikrinkite internetą ir spauskite „Išsaugoti“ dar kartą.', 'err'); return; }
+      setFlag(0); lock(''); say('Išsaugota ' + hhmm() + '.', 'ok');
+    })();
+  }
+  editBtn.addEventListener('click', function(){ if (editable) saveAndClose(); else openGate(); });
+  window.addEventListener('resize', function(){ if (!editable) editBtnSync(); });
+  /* closing the window while editing: the browser asks first */
+  window.addEventListener('beforeunload', function(ev){
+    if (editable || busy()) { ev.preventDefault(); ev.returnValue = ''; return ''; }
+  });
 
   function clean(s){
     return String(s || '').replace(/⁠/g, '').replace(/‑/g, '-').replace(/\r/g, '').replace(/[\uD800-\uDFFF]/g, '')
@@ -1246,7 +1283,6 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   });
   document.getElementById('gateClose').addEventListener('click', function(){ gate.hidden = true; });
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && !gate.hidden) gate.hidden = true; });
-  document.getElementById('stopEdit').addEventListener('click', function(){ setFlag(0); lock(''); });
   /* PC: type "sarek" anywhere outside a text box */
   var typed = '', typedAt = 0;
   document.addEventListener('keydown', function(ev){
