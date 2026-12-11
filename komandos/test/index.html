@@ -1373,8 +1373,8 @@ textarea.tname::placeholder{color:var(--mute);opacity:1;font-weight:700}
     fb = Object.assign({}, m[0], m[1]);
     fbApp = fb.initializeApp(FIREBASE);
     var store;
-    try { store = fb.initializeFirestore(fbApp, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) }); }
-    catch (e) { store = fb.getFirestore(fbApp); }
+    /* memory cache: every tab keeps its own live connection (a shared browser cache let one tab block the others) */
+    store = fb.getFirestore(fbApp);
     boardRef = fb.doc(store, 'teamstest', BOARD);
     db = FS;
     listenBoard(); listenPics(); listenTicks();
