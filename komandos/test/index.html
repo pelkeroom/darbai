@@ -166,12 +166,28 @@ body:not(.one) .row .c-time{display:none}
 .abtn svg{width:19px;height:19px}
 .abtn:hover{border-color:var(--route);color:var(--route-ink)}
 .abtn.delrow:hover{border-color:var(--danger);color:var(--danger)}
+/* the handle: drag the job up or down to another time */
+.grip{position:absolute;left:calc(var(--rail) / 2 - 13px);top:46px;display:grid;place-items:center;width:26px;height:34px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--mute);
+  cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.grip svg{width:15px;height:15px}
+.grip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.row.lifted{z-index:5;background:#241d16;border-radius:10px;box-shadow:0 0 0 1.5px var(--pick),0 12px 28px rgba(0,0,0,.5);transition:none}
+.row.lifted::before{display:none}
+.snap{position:absolute;left:8px;top:-13px;z-index:6;padding:3px 10px;border-radius:999px;border:1.5px solid var(--pick);background:#241d16;color:var(--pick-ink);font-size:15px;line-height:1.25;font-weight:800;font-stretch:88%;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+/* caught by a magnet (a quarter of an hour, or the time of another job): solid orange */
+.snap.mag{background:var(--pick);color:#16110a}
+.snap.off{border-color:var(--line);background:var(--line);color:var(--ink)}
+.dropline{position:fixed;z-index:1;height:2px;margin-top:-1px;border-radius:2px;background:var(--pick);opacity:.7;pointer-events:none}
+.dropline.same{height:4px;margin-top:-2px;opacity:1}
+body.dragging,body.dragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+body.dragging .pill{overflow:visible}
 /* one team at a time: no left column, so the editor has a small time box on top of each job */
 body.one.editable .row{grid-template-areas:"time acts" "job job" "photos photos"}
 body.one.editable .c-time{margin:0;max-width:150px;align-self:center}
 body.one.editable .row textarea.t{padding:8px 9px;font-size:18px;line-height:1.2;white-space:pre}
 body.one.editable .acts{flex-direction:row}
 body.one.editable .row textarea.jb{min-height:66px}
+body.one.editable .grip{top:54px}
 .row.done textarea.f:placeholder-shown{text-decoration:none}
 
 /* tick: anyone can mark a job done; the row stays where it is */
@@ -246,6 +262,7 @@ body.one.editable .row textarea.jb{min-height:66px}
   .editable .row textarea.jb{min-height:90px}
   body.one.editable .row textarea.t{font-size:18px}
   textarea.rt{padding:10px 2px}
+  .grip{width:32px;height:40px;left:calc(var(--rail) / 2 - 16px)}
   .abtn{width:42px;height:42px}
   .xbtn{width:38px;height:38px}
   .hbtn{min-height:44px}
@@ -324,6 +341,7 @@ body.one .infobox{max-width:none}
   var CHECK = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var TRASH = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 4h4M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
   var CROSS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var GRIP = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.9"/><circle cx="15" cy="6" r="1.9"/><circle cx="9" cy="12" r="1.9"/><circle cx="15" cy="12" r="1.9"/><circle cx="9" cy="18" r="1.9"/><circle cx="15" cy="18" r="1.9"/></svg>';
   var PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   var ALL_TEAMS = ['tm1', 'tm2', 'tm3', 'tm4', 'tm5', 'tm6'], FOUR = ALL_TEAMS.slice(0, 4), MAX_TEAMS = 6;
   function teams(){ return layout.teams && layout.teams.length ? layout.teams : FOUR; }
@@ -473,11 +491,11 @@ body.one .infobox{max-width:none}
     s = String(s || '').replace(/\s+/g, ' ').trim();
     if (!s) return null;
     var p = parseTime(s);
-    if (!p) return { key: 'w:' + s.toLowerCase(), label: s, a: 1e6, b: 0 };
+    if (!p) return { key: 'w:' + s.toLowerCase(), label: s, a: 1e6, b: 0, word: true, rest: '' };
     var lab = hm(p.min), b = -1, rest = p.rest, m = /^[–—-]\s*(.*)$/.exec(rest), q = m ? parseTime(m[1]) : null;
     if (q) { b = q.min; lab += '–' + hm(q.min); rest = q.rest; }
     if (rest) lab += ' ' + rest;
-    return { key: 't:' + lab.toLowerCase(), label: lab, a: p.min, b: b };
+    return { key: 't:' + lab.toLowerCase(), label: lab, a: p.min, b: b, rest: rest };
   }
   var hold = {};                         /* a time being typed: the job stays in its old slot until the field loses focus */
   function timeOf(rid){ return has(hold, rid) ? hold[rid] : val('texts/' + rid + '.time'); }
@@ -498,7 +516,7 @@ body.one .infobox{max-width:none}
   function slotSig(){
     return teams().join() + '#' + layout.days.map(function(d){ return daySlots(d.id).map(function(sl){ return sl.key + '=' + sl.rids.join(','); }).join('|'); }).join('/');
   }
-  var lastSig = '', rq = 0, rendering = false, rts = {};
+  var lastSig = '', rq = 0, rendering = false, rts = {}, drag = null, renderLater = false;
   function checkSlots(anim){ if (slotSig() === lastSig) return false; if (anim) render(true); else if (!rq) rq = setTimeout(function(){ render(true); }, 30); return true; }
 
   /* ---------- fields ---------- */
@@ -582,6 +600,8 @@ body.one .infobox{max-width:none}
     });
   }
   function render(anim){
+    if (drag) { renderLater = true; return; }
+    renderLater = false;
     clearTimeout(rq); rq = 0;
     var was = anim === true ? rects() : null;
     var ae = document.activeElement, fk = null, fi = 0, ss = 0, se = 0;
@@ -714,7 +734,7 @@ body.one .infobox{max-width:none}
     top.appendChild(hd);
     p.appendChild(top);
     var cells = slots.map(function(m, i){
-      var c = document.createElement('div'); c.className = 'cell' + (i ? '' : ' c0'); c.dataset.slot = m.key;
+      var c = document.createElement('div'); c.className = 'cell' + (i ? '' : ' c0'); c.dataset.slot = m.key; if (m.a < 1e6) c.dataset.a = m.a;
       p.appendChild(c); return c;
     });
     var list = shownRows(key);
@@ -754,6 +774,11 @@ body.one .infobox{max-width:none}
       var cam = iconBtn('abtn addpic', CAM, 'Pridėti nuotraukų, ' + name);
       cam.addEventListener('click', function(){ pickPhotos(rid); });
       ca.appendChild(cam);
+      var gr = iconBtn('grip', GRIP, 'Tempti aukštyn arba žemyn, kad pakeistumėte laiką, ' + name);
+      gr.addEventListener('pointerdown', function(ev){ gripDown(ev, gr, key, rid); });
+      gr.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+      gr.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
+      row.appendChild(gr);
       var del = iconBtn('abtn delrow', TRASH, 'Ištrinti darbą, ' + name);
       del.addEventListener('click', function(){ delRow(key, rid); });
       ca.appendChild(del);
@@ -906,6 +931,123 @@ body.one .infobox{max-width:none}
       saveLayout(); render();
     });
   }
+
+  /* ---------- drag a job up or down by its handle: its time changes freely in 5-minute steps; quarters of an hour
+     and the times other jobs of that day already have pull like magnets ---------- */
+  var STEP = 15, FINE = 5, PULL = 5, HOLD = 6.5, PX = 24;      /* outside the existing rows: 24 px = 15 minutes */
+  function retimed(old, min){                  /* "13:00–15:00" moved to 14:00 -> "14:00–16:00" */
+    var n = normTime(old), t = hm(min);
+    if (n && !n.word && n.b >= n.a) t += '–' + hm(Math.min(1440, min + n.b - n.a));
+    if (n && !n.word && n.rest) t += ' ' + n.rest;
+    return t;
+  }
+  function setTime(rid, v){
+    var key = 'texts/' + rid + '.time';
+    delete hold[rid]; text[key] = v;
+    schedule(key, 0); say('Saugoma…');
+    render(true);
+  }
+  function gripDown(ev, grip, key, rid){
+    if (locked || drag || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    ev.preventDefault();
+    var row = grip.closest('.row');
+    var d = drag = { rid:rid, key:key, grip:grip, row:row, pid:ev.pointerId, x:ev.clientX, y:ev.clientY, x0:ev.clientX, y0:ev.clientY, s0:window.scrollY,
+                     off:ev.clientY - row.getBoundingClientRect().top, on:false, timer:0, raf:0, target:null, line:null, chip:null };
+    try { grip.setPointerCapture(ev.pointerId); } catch (e) {}
+    window.addEventListener('pointermove', dragMove, true);
+    window.addEventListener('pointerup', dragUp, true);
+    window.addEventListener('pointercancel', dragCancel, true);
+    if (ev.pointerType === 'mouse') dragStart(); else d.timer = setTimeout(dragStart, 300);      /* finger: press and hold first */
+  }
+  function dragStart(){
+    var d = drag; if (!d || d.on) return;
+    d.on = true;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    /* the rows of this pill as they stand now: where each time is, and where the jobs without a time begin */
+    var p = pills[d.key], sy = window.scrollY;
+    d.marks = []; d.clearAt = null; d.end = 0;
+    p.cells.forEach(function(c){
+      var r = c.getBoundingClientRect(); if (!r.height) return;
+      if (c.dataset.a != null) { d.marks.push({ y:r.top + sy, a:+c.dataset.a, key:c.dataset.slot }); d.end = r.bottom + sy; }
+      else if (d.clearAt == null && !(c.children.length === 1 && c.firstChild === d.row)) d.clearAt = r.top + sy;
+    });
+    if (!d.marks.length) d.zero = p.el.querySelector('.pilltop').getBoundingClientRect().bottom + sy;
+    d.used = []; d.mag = null;
+    daySlots(d.key.slice(0, d.key.lastIndexOf('_'))).forEach(function(sl){ if (sl.a < 1e6 && sl.rids.some(function(x){ return x !== d.rid; })) d.used.push(sl.a); });
+    d.row.classList.add('lifted'); document.body.classList.add('dragging');
+    d.chip = document.createElement('span'); d.chip.className = 'snap'; d.row.appendChild(d.chip);
+    d.line = document.createElement('div'); d.line.className = 'dropline'; document.body.appendChild(d.line);
+    dragAim(); d.raf = requestAnimationFrame(dragScroll);
+  }
+  function dragMove(ev){
+    var d = drag; if (!d || ev.pointerId !== d.pid) return;
+    d.x = ev.clientX; d.y = ev.clientY;
+    if (!d.on) { if (Math.abs(d.x - d.x0) > 10 || Math.abs(d.y - d.y0) > 10) dragCancel(); return; }   /* moved before the hold was over: not a drag */
+    ev.preventDefault(); dragAim();
+  }
+  /* the job's top edge against the rows: between two rows the time runs evenly from one to the other; past the ends 24 px = 15 min */
+  function dragAim(){
+    var d = drag; if (!d || !d.on) return;
+    var sy = window.scrollY, top = d.y - d.off + sy, M = d.marks, pr = pills[d.key].el.getBoundingClientRect(), t = null, min;
+    d.row.style.transform = 'translateY(' + (d.y - d.y0 + sy - d.s0) + 'px)';
+    if (d.x > pr.left - 90 && d.x < pr.right + 90) {
+      if (d.clearAt != null && top >= d.clearAt - 8) { t = { clear:true, y:d.clearAt }; d.mag = null; }
+      else {
+        if (!M.length) min = 540 + (top - d.zero) / PX * STEP;
+        else if (top <= M[0].y) min = M[0].a - (M[0].y - top) / PX * STEP;
+        else {
+          var i = 0; while (i < M.length - 1 && top >= M[i + 1].y) i++;
+          min = i < M.length - 1 ? M[i].a + (top - M[i].y) / (M[i + 1].y - M[i].y) * (M[i + 1].a - M[i].a) : M[i].a + (top - M[i].y) / PX * STEP;
+        }
+        /* the magnet: catch within 5 minutes, let go only after a little more; otherwise free, in 5-minute steps */
+        var best = null, q = Math.round(min / STEP) * STEP;
+        d.used.concat([q]).forEach(function(m){ if (best == null || Math.abs(min - m) < Math.abs(min - best)) best = m; });
+        if (d.mag != null && Math.abs(min - d.mag) <= HOLD) best = d.mag;
+        else if (Math.abs(min - best) > PULL) best = null;
+        d.mag = best;
+        min = Math.max(0, Math.min(1440 - FINE, best != null ? best : Math.round(min / FINE) * FINE));
+        var txt = retimed(val('texts/' + d.rid + '.time'), min), k = normTime(txt).key, y = M.length ? d.end : d.zero;
+        for (var j = M.length - 1; j >= 0; j--) if (M[j].key === k || M[j].a > min) y = M[j].y;       /* where it will land among the rows */
+        t = { min:min, text:txt, y:y, mag: best != null, same: d.used.indexOf(min) >= 0 };
+      }
+    }
+    d.target = t;
+    d.chip.textContent = !t ? 'Atšaukti' : t.clear ? '— be laiko' : t.text;
+    d.chip.classList.toggle('off', !t); d.chip.classList.toggle('mag', !!t && (t.clear || t.mag));
+    d.line.classList.toggle('same', !!t && !!t.same);
+    d.line.style.display = t ? 'block' : 'none';
+    if (t) { d.line.style.top = (t.y - sy) + 'px'; d.line.style.left = pr.left + 'px'; d.line.style.width = pr.width + 'px'; }
+  }
+  function dragScroll(){
+    var d = drag; if (!d || !d.on) return;
+    var H = window.innerHeight, edge = 70, v = 0;
+    if (d.y < edge) v = -Math.ceil((edge - d.y) / 4); else if (d.y > H - edge) v = Math.ceil((d.y - (H - edge)) / 4);
+    if (v) { window.scrollBy(0, v); dragAim(); }
+    d.raf = requestAnimationFrame(dragScroll);
+  }
+  function dragStop(){
+    var d = drag; if (!d) return null;
+    clearTimeout(d.timer); cancelAnimationFrame(d.raf);
+    window.removeEventListener('pointermove', dragMove, true);
+    window.removeEventListener('pointerup', dragUp, true);
+    window.removeEventListener('pointercancel', dragCancel, true);
+    try { d.grip.releasePointerCapture(d.pid); } catch (e) {}
+    if (d.line) d.line.remove(); if (d.chip) d.chip.remove();
+    d.row.style.transform = ''; d.row.classList.remove('lifted'); document.body.classList.remove('dragging');
+    drag = null;
+    return d;
+  }
+  function dragCancel(ev){ if (ev && ev.pointerId != null && drag && ev.pointerId !== drag.pid) return; dragStop(); if (renderLater) render(); }
+  function dragUp(ev){
+    if (!drag || ev.pointerId !== drag.pid) return;
+    var d = dragStop(), t = d.on ? d.target : null, rid = d.rid, old = val('texts/' + rid + '.time'), on = normTime(old);
+    var now = !t ? null : t.clear ? '' : t.text;
+    if (now == null || !rowKey(rid) || (now === '' ? !on : !!on && !on.word && on.a === t.min)) { if (renderLater) render(); return; }
+    setTime(rid, now);
+    var r = document.querySelector('.row[data-row="' + rid + '"]'); if (r) { r.classList.add('moved'); r.scrollIntoView({ block:'nearest' }); }
+    toast(now ? 'Laikas pakeistas į ' + now : 'Laikas pašalintas', function(){ if (rowKey(rid)) setTime(rid, old); });
+  }
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape' && drag) dragCancel(); });
 
   /* ---------- photos: shrunk on the phone, kept in the page's database ---------- */
   function picsFor(rid){
