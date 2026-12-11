@@ -20,7 +20,7 @@
   --page:#101316; --paper:#171a1e; --head:#1d2126; --ink:#e6e9ed; --mute:#9aa4ae; --line:#2b3137;
   --pick:#ff8a1f; --pick-ink:#ffaa5c; --route:var(--pick); --route-ink:var(--pick-ink);
   --field:#1d2126; --hover:rgba(230,233,237,.08); --focus:#7fb0ff; --danger:#ff7b6b; --ok:#2e9e5b;
-  --rail:38px;
+  --rail:38px; --timecol:66px; --actw:63px;
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
@@ -32,14 +32,14 @@ body{
 }
 .wrap{max-width:2200px;margin:0 auto;padding:22px 20px 96px}
 
-/* every text is a field: looks like text, edits in place */
+/* every text is a field: looks like text; for the editor it is typed in place and looks the same */
 .f{display:block;width:100%;min-width:0;margin:0;padding:0;border:0;border-radius:4px;background:transparent;
    color:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;resize:none;overflow:hidden;
    white-space:pre-wrap;overflow-wrap:anywhere;-webkit-appearance:none;appearance:none}
-textarea.f:focus{outline:2px solid var(--route);outline-offset:3px;background:var(--field)}
-@media (hover:hover){textarea.f:hover{background:var(--hover)}}
-textarea.f::placeholder{color:var(--mute);opacity:.7}
-textarea.f:not(:focus)::placeholder{opacity:.45}
+textarea.f{border-radius:0;cursor:text;text-decoration:inherit}
+textarea.f:focus{outline:none;box-shadow:0 2px 0 -.5px var(--route)}
+@media (hover:hover){textarea.f:hover:not(:focus){box-shadow:0 1.5px 0 -.5px var(--line)}}
+textarea.f::placeholder{color:var(--mute);opacity:.5;font-weight:500}
 div.f a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
 div.f a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 div.f.ro:empty{display:none}
@@ -60,22 +60,14 @@ div.f.ro:empty{display:none}
 .status[data-state="ok"]{color:var(--pick-ink)}
 .status[data-state="err"]{color:var(--danger)}
 .status[data-state="live"]::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--ok);vertical-align:1px}
-.editbtn{display:inline-flex;align-items:center;justify-content:center;min-width:150px;min-height:42px;margin:10px 0 0;padding:8px 22px;border:1.5px solid var(--line);border-radius:10px;
-  background:var(--paper);color:var(--ink);font:inherit;font-size:15px;font-weight:800;font-stretch:88%;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.editbtn:hover{border-color:var(--pick);color:var(--pick-ink)}
-.editbtn.save{background:var(--pick);border-color:var(--pick);color:#16110a}
-.editbtn.save:hover{filter:brightness(1.08);color:#16110a}
-.editbtn:disabled{opacity:.7;cursor:progress}
-.editbtn:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-.editbtn[hidden]{display:none}
-
 /* info for every team */
 .infobox{margin-top:18px;max-width:760px;padding:12px 16px 14px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--pick);border-radius:12px}
 .infobox[hidden]{display:none}
 .infolab{font-size:12px;font-weight:700;font-stretch:82%;letter-spacing:.06em;text-transform:uppercase;color:var(--pick-ink);margin-bottom:5px}
 .f.info{font-size:16px;line-height:1.45}
 .f.info a{color:var(--pick-ink)}
-body.editable .f.info{min-height:3.2em}
+.infobox.quiet{opacity:.5;transition:opacity .12s}
+.infobox.quiet:hover,.infobox.quiet:focus-within{opacity:1}
 
 /* phone: one team at a time, picked with tabs */
 .tabs{display:none}
@@ -86,55 +78,87 @@ body.editable .f.info{min-height:3.2em}
 .dayhd > svg{flex:none;width:26px;height:26px;color:var(--route)}
 .dayhd > .f{flex:1}
 .dtitle{font-size:22px;line-height:1.15;font-weight:800;font-stretch:88%;color:var(--route-ink)}
-.dayhd > .kbtn{flex:none}
+.dayhd > .kbtn{flex:none;opacity:0;visibility:hidden;transition:opacity .12s}
+.dayhd.act > .kbtn,.dayhd > .kbtn[aria-expanded="true"]{opacity:1;visibility:visible}
+@media (hover:hover){.dayhd:hover > .kbtn{opacity:1;visibility:visible}}
 
-/* four teams: always four equal columns; text wraps, a pill never stretches */
-.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px;align-items:stretch}
-.pill{min-width:0;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;
-  container-type:inline-size;container-name:pill}
-.pillhd{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;background:var(--head);border-bottom:1px solid var(--line)}
+/* a day: time ruler + four teams. Always four equal columns; one grid row per time of day, shared by all of them */
+.pills{display:grid;grid-template-columns:var(--timecol) repeat(4,minmax(0,1fr));column-gap:10px;margin-top:10px}
+.ruler,.pill{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;grid-row:1 / -1;min-width:0}
+.pill{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ruler{border-top:1px solid transparent;border-bottom:1px solid transparent}
+.rhd{display:flex;align-items:flex-end;justify-content:flex-end;padding:0 10px 6px 0;font-size:12px;font-weight:600;font-stretch:82%;color:var(--mute);letter-spacing:.01em}
+.slot{padding:11px 10px 0 0;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.slot.c0{border-top-color:transparent}
+.slot .t{display:block}
+.slot.none .t{color:var(--mute);font-weight:600}
+.pilltop{min-width:0;background:var(--head);border-bottom:1px solid var(--line);container-type:inline-size;container-name:pill}
+.pillhd{display:flex;gap:8px;align-items:flex-start;padding:10px 12px}
 .tname{flex:1;font-size:17px;line-height:1.2;font-weight:800;font-stretch:88%;min-height:1.2em}
 .tname.ro.unnamed{color:var(--mute);font-weight:700}
-textarea.tname{padding:5px 8px;background:var(--page);border:1.5px dashed var(--route);border-radius:8px}
-textarea.tname:focus{border-style:solid;outline-offset:1px}
-textarea.tname::placeholder,textarea.tname:not(:focus)::placeholder{color:var(--mute);opacity:.75}
+textarea.tname::placeholder{color:var(--mute);opacity:1;font-weight:700}
 .cnt{flex:none;margin-top:1px;padding:2px 8px;border-radius:999px;background:var(--page);border:1px solid var(--line);color:var(--mute);font-size:12.5px;font-weight:700;line-height:1.4;white-space:nowrap}
 .cnt[hidden]{display:none}
 .cnt.all{color:#16110a;background:var(--pick);border-color:var(--pick)}
-.editable .pillhd .cnt{margin-top:7px}
-.colhd{display:none;padding:7px 10px 6px var(--rail);border-bottom:1px solid var(--line);font-size:12px;font-weight:600;font-stretch:82%;color:var(--mute);letter-spacing:.01em}
+.colhd{display:none;padding:0 10px 6px var(--rail);font-size:12px;font-weight:600;font-stretch:82%;color:var(--mute);letter-spacing:.01em}
 .colhd span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rows{flex:1}
+.colhd .h-photos{display:none}
+.cell{display:flex;flex-direction:column;min-width:0;border-top:1px solid var(--line);container-type:inline-size;container-name:pill}
+.cell.c0{border-top:0}
+/* the route keeps running through the hours when this team has nothing */
+.cell.thru::after{content:"";flex:1 0 0;width:3px;margin-left:calc(var(--rail) / 2 - 1.5px);background:var(--route);opacity:.85}
 .empty{padding:14px 14px 16px;color:var(--mute);font-size:14px}
-.pillft{padding:8px 12px 12px;border-top:1px solid var(--line)}
-.addrow{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1.5px dashed var(--route);border-radius:9px;background:transparent;color:var(--route-ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.addrow:hover{background:var(--hover)}
-.addrow:focus-visible,.adddaybtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.empty[hidden]{display:none}
+.pillft{display:flex;min-width:0}
+.addrow{flex:1;min-height:36px;padding:7px 12px 9px var(--rail);border:0;border-top:1px solid var(--line);background:transparent;color:var(--mute);opacity:.5;
+  font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;transition:opacity .12s,color .12s;-webkit-tap-highlight-color:transparent}
+.pill.none .addrow{border-top-color:transparent}
+.addrow:hover,.addrow:focus-visible{opacity:1;color:var(--route-ink);background:var(--hover)}
+.addrow:focus-visible,.adddaybtn:focus-visible,.outlink:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 
-/* a job row: the route runs down the left, the stop marker is the tick box */
-.row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;
-  grid-template-areas:"time act" "stop stop" "job job" "photos photos";
-  padding:12px 10px 13px var(--rail);border-bottom:1px solid var(--line)}
-.row:last-child{border-bottom:0}
-body:not(.editable) .row.blank{display:none}
+/* a job: the route runs down the left, the stop marker is the tick box */
+.row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);column-gap:10px;
+  grid-template-areas:"time" "stop" "job" "photos";
+  padding:12px 10px 13px var(--rail)}
+.row + .row{border-top:1px solid var(--line)}
 .row::before{content:"";position:absolute;left:calc(var(--rail) / 2 - 1.5px);top:0;bottom:0;width:3px;background:var(--route);opacity:.85}
 .row.is-first::before{top:23px}
 .row.is-last::before{bottom:auto;height:23px}
 .row.is-first.is-last::before{display:none}
-.c-time{grid-area:time;min-width:0}
+.c-time{grid-area:time;min-width:0;margin-bottom:3px}
 .c-stop{grid-area:stop;min-width:0}
 .c-job{grid-area:job;min-width:0}
 .c-photos{grid-area:photos;min-width:0}
-.c-act{grid-area:act;display:flex;gap:2px;align-items:flex-start;margin:-3px -4px 0 0}
 .t{font-size:19px;line-height:1.15;font-weight:800;font-stretch:80%;color:var(--route-ink)}
 .t.word{font-size:16px;font-stretch:68%}
-.nm{font-size:16px;font-weight:700;line-height:1.25;margin-top:3px}
+.nm{font-size:16px;font-weight:700;line-height:1.25}
 .dt{font-size:14px;margin-top:2px;color:var(--ink)}
 .jb{font-size:15px;line-height:1.4;margin-top:7px}
 .ck{font-size:14px;margin-top:3px;color:var(--mute)}
 .ph{font-size:14px;line-height:1.4;margin-top:8px;color:var(--mute)}
-textarea.ph{min-height:34px;padding:6px 8px;background:var(--field);border:1.5px dashed var(--route);border-radius:8px;color:var(--ink)}
-textarea.ph:focus{border-style:solid;outline-offset:1px}
+.c-time:has(> div.f:empty){display:none}
+
+/* the editor: same look. A job shows its empty fields and its two buttons only while she is in it */
+.row:not(.act) textarea.f:placeholder-shown{display:none}
+.row:not(.act) .c-time:has(> textarea:placeholder-shown){display:none}
+.row.blank:not(.act)::after{content:"Naujas darbas";grid-area:stop;color:var(--mute);opacity:.55;font-size:15px;line-height:1.25;cursor:text}
+.editable .row{cursor:text}
+.row.act{background:rgba(255,138,31,.045)}
+.tnote{display:none;grid-area:time;min-width:0;margin-bottom:3px}
+.acts{position:absolute;top:-24px;right:7px;z-index:2;display:flex;gap:1px;padding:2px;border-radius:9px;background:var(--head);border:1px solid var(--line);
+  box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:0;visibility:hidden;transition:opacity .12s}
+.row.act .acts,.acts:has([aria-expanded="true"]){opacity:1;visibility:visible}
+@media (hover:hover){.row:hover .acts{opacity:1;visibility:visible}}
+/* the first job under a pill's name: the buttons sit inside it, so the name stays readable */
+.cell.c0 > .row:first-child .acts,.editable .cell.c0 > .row:first-child .c-time{top:5px}
+.cell.c0 > .row.act:first-child{padding-top:48px}
+.cell.c0 > .row.act:first-child .tick{top:37px}
+.cell.c0 > .row.act.is-first:first-child::before{top:59px}
+.row.done textarea.f:placeholder-shown{text-decoration:none}
+.abtn{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mute);cursor:pointer}
+.abtn svg{width:18px;height:18px}
+.abtn:hover{background:var(--hover);color:var(--route-ink)}
+.abtn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 
 /* tick: anyone can mark a job done; the row stays where it is */
 .tick{position:absolute;left:0;top:1px;width:var(--rail);height:44px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;
@@ -156,8 +180,6 @@ textarea.ph:focus{border-style:solid;outline-offset:1px}
 .pic{position:relative;flex:none;width:76px;height:76px;padding:0;border:0;border-radius:8px;overflow:hidden;background:var(--hover);cursor:pointer}
 .pic img{display:block;width:100%;height:100%;object-fit:cover}
 .pic:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.pic.add{display:grid;place-items:center;border:1.5px dashed var(--route);background:transparent;color:var(--route-ink)}
-.pic.add svg{width:26px;height:26px}
 .pic.busy::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:2.5px solid var(--route);border-right-color:transparent;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .lightbox{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,12,14,.94);
@@ -169,39 +191,44 @@ textarea.ph:focus{border-style:solid;outline-offset:1px}
 .lbbar button.danger{border-color:#ff8a7d;color:#ffa79d}
 .lbbar button[hidden]{display:none}
 
-/* wide enough pill: columns, like a table */
+/* PC / iPad: the time is in the ruler; a job says it again only when it holds more than the ruler does ("9:00–10:30") */
 @media (min-width:760px){
+  @supports (grid-template-rows:subgrid){
+    body:not(.editable) .row .c-time{display:none}
+    .row:not(.tsame) .tnote{display:block;font-size:15px}
+    /* the editor types the time in a small box next to the job's two buttons */
+    .editable .row .c-time,.editable .row:not(.act) .c-time:has(> textarea:placeholder-shown){position:absolute;grid-area:auto;top:-24px;right:calc(11px + var(--actw));z-index:2;display:flex;align-items:center;
+      width:96px;height:34px;margin:0;padding:0 9px;border-radius:9px;background:var(--head);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.35);
+      opacity:0;visibility:hidden;transition:opacity .12s}
+    .editable .row.act .c-time,.editable .row:has(.acts [aria-expanded="true"]) .c-time{opacity:1;visibility:visible}
+    @media (hover:hover){.editable .row:hover .c-time{opacity:1;visibility:visible}}
+    .editable .row .c-time textarea.t{display:block;font-size:16px;white-space:pre;text-align:center}
+    .editable .row .c-time textarea.t:focus,.editable .row .c-time textarea.t:hover{box-shadow:none}
+    .editable .row .c-time:focus-within{border-color:var(--route)}
+    @media (pointer:coarse){.editable .row .c-time{height:42px}}
+  }
   @container pill (min-width:330px){
     .colhd{display:grid}
-    .colhd,.row{grid-template-columns:50px minmax(0,.82fr) minmax(0,1fr);column-gap:10px}
-    .row{grid-template-areas:"time stop job" "time photos photos"}
-    .colhd .h-photos,.colhd .h-act{display:none}
-    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.82fr) minmax(0,1fr) 28px}
-    .editable .row{grid-template-areas:"time stop job act" "time photos photos act"}
-    .editable .colhd .h-act{display:block}
-    .c-act{flex-direction:column;margin:-3px -4px 0 0}
-    .nm{font-size:14.5px;font-stretch:84%;margin-top:1px}
+    .cell.c0 > .row:first-child .acts,.editable .cell.c0 > .row:first-child .c-time{top:-24px}
+    .cell.c0 > .row.act:first-child{padding-top:12px}
+    .cell.c0 > .row.act:first-child .tick{top:1px}
+    .cell.c0 > .row.act.is-first:first-child::before{top:23px}
+    .colhd,.row{grid-template-columns:minmax(0,.82fr) minmax(0,1fr);column-gap:12px}
+    .row{grid-template-areas:"time time" "stop job" "photos photos"}
+    .nm{font-size:14.5px;font-stretch:84%}
     .dt{font-size:13px;font-stretch:88%}
-    .jb{font-size:14px;margin-top:1px}
+    .jb{font-size:14px;margin-top:0}
     .ck{font-size:13px}
     .pic{width:64px;height:64px}
   }
-  @container pill (min-width:370px){
-    body:not(.editable) .colhd,body:not(.editable) .row{grid-template-columns:50px minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr)}
-    body:not(.editable) .row{grid-template-areas:"time stop job photos"}
-    body:not(.editable) .colhd .h-photos{display:block}
-    body:not(.editable) .ph{margin-top:1px;font-size:13px}
-    body:not(.editable) .pics{margin-top:6px}
-    body:not(.editable) div.ph.ro:empty + .pics{margin-top:2px}
-    body:not(.editable) .pic{width:100%;height:auto;aspect-ratio:1;max-width:84px}
-  }
-  /* while editing there is one more column (move, menu), so photos get their own column only in a wider pill */
-  @container pill (min-width:480px){
-    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr) 28px}
-    .editable .row{grid-template-areas:"time stop job photos act"}
-    .editable .colhd .h-photos{display:block}
-    .editable .ph{margin-top:1px}
-    .editable .pics{margin-top:6px}
+  @container pill (min-width:420px){
+    .colhd,.row{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr)}
+    .row{grid-template-areas:"time time time" "stop job photos"}
+    .colhd .h-photos{display:block}
+    .ph{margin-top:0;font-size:13px}
+    .pics{margin-top:6px}
+    .f.ph:empty + .pics,textarea.ph:placeholder-shown + .pics{margin-top:2px}
+    .pic{width:100%;height:auto;aspect-ratio:1;max-width:84px}
   }
   @container pill (min-width:520px){
     .colhd,.row{column-gap:14px}
@@ -211,24 +238,24 @@ textarea.ph:focus{border-style:solid;outline-offset:1px}
     .pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   }
 }
+/* an old browser without subgrid: four plain pills, no ruler, the time stays inside each job */
+@supports not (grid-template-rows:subgrid){
+  .pills{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ruler{display:none}
+  .pill{display:block;grid-row:auto}
+  .cell{border-top:0}
+  .cell.nil{display:none}
+  .row{border-top:1px solid var(--line)}
+  .row.is-first{border-top:0}
+}
 
-/* row and day menus */
+/* job and day menus */
 .kbtn{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mute);cursor:pointer}
 .kbtn svg{width:18px;height:18px}
 .kbtn:hover,.kbtn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
 .kbtn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.grip{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--mute);
-  cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.grip svg{width:16px;height:16px}
-.grip:hover{background:var(--hover);color:var(--ink)}
-.grip:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-.row.dragging > *{opacity:.3}
 .row.moved{animation:moved .9s ease-out}
 @keyframes moved{from{background:var(--hover)}to{background:transparent}}
-.ghost{position:fixed;left:0;top:0;z-index:40;pointer-events:none;max-width:80vw;padding:10px 14px;border-radius:12px;background:var(--paper);color:var(--ink);
-  border:2px solid var(--pick);box-shadow:0 14px 34px rgba(0,0,0,.45);font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dropline{position:fixed;z-index:39;height:4px;margin-top:-2px;border-radius:2px;pointer-events:none;background:var(--pick)}
-body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
 .menu{position:fixed;z-index:20;min-width:210px;max-width:calc(100vw - 16px);padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
 .menu[hidden]{display:none}
 .menu button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:15px;cursor:pointer}
@@ -240,10 +267,15 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
 .toast[hidden]{display:none}
 .toast button{border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:8px 10px;cursor:pointer}
 
-/* add a day */
-.adddaybtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:22px;padding:16px;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--mute);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
-.adddaybtn svg{width:24px;height:24px;color:var(--pick)}
-.adddaybtn:hover{border-color:var(--pick);color:var(--pick-ink)}
+/* add a day; sign out */
+.adddaybtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:18px;padding:12px;border:0;border-radius:12px;background:transparent;color:var(--mute);opacity:.5;
+  font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .12s,color .12s}
+.adddaybtn svg{width:18px;height:18px}
+.adddaybtn:hover,.adddaybtn:focus-visible{opacity:1;color:var(--pick-ink);background:var(--paper)}
+.foot{margin:44px 0 0;text-align:center}
+.outlink{padding:8px 12px;border:0;background:none;color:var(--mute);opacity:.45;font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.outlink:hover{opacity:1}
+.outlink[hidden]{display:none}
 
 /* sign-in gate */
 .gate{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(10,12,14,.6)}
@@ -256,27 +288,24 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
 .glink{margin-top:8px;padding:10px;border:0;background:none;color:var(--mute);font:inherit;font-size:15px;cursor:pointer}
 
 @media (pointer: coarse){
-  .kbtn,.grip{width:36px;height:36px}
+  .kbtn,.abtn{width:36px;height:36px}
   :root{--rail:44px}
   .tick .box{width:24px;height:24px}
-  /* typing fields at 16px or more, so iPhone and iPad don't zoom in */
-  textarea.f{font-size:16px}
-  textarea.t{font-size:19px}
-  textarea.title{font-size:30px} textarea.dtitle{font-size:22px} textarea.tname{font-size:17px}
-}
-@media (pointer: coarse) and (min-width:760px){
-  @container pill (min-width:330px){
-    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.82fr) minmax(0,1fr) 36px}
-  }
-  @container pill (min-width:480px){
-    .editable .colhd,.editable .row{grid-template-columns:50px minmax(0,.8fr) minmax(0,1fr) minmax(0,.6fr) 36px}
-  }
+  :root{--actw:79px}
+  .addrow{min-height:44px}
+  .cell.c0 > .row.act:first-child{padding-top:56px}
+  .cell.c0 > .row.act:first-child .tick{top:45px}
+  .cell.c0 > .row.act.is-first:first-child::before{top:67px}
 }
 @media (max-width:1100px) and (min-width:760px){
   .wrap{padding:18px 12px 96px}
-  .pills{gap:8px}
+  :root{--timecol:54px}
+  .pills{column-gap:8px}
   .pillhd{padding:9px 10px}
   .tname{font-size:16px}
+  .slot{padding-right:6px}
+  .rhd{padding-right:6px}
+  .slot .t{font-size:17px}
 }
 /* phone: tabs with the four teams; one pill per day */
 @media (max-width:759.98px){
@@ -284,7 +313,6 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   .wrap{padding:16px 12px 96px}
   .title{font-size:26px}
   .status{margin-left:0}
-  .editbtn{width:100%}
   .infobox{margin-top:12px;max-width:none}
   .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:sticky;top:0;z-index:12;margin:10px -12px 0;padding:8px 12px;
     background:var(--page);border-bottom:1px solid var(--line)}
@@ -296,10 +324,15 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   .day{margin-top:20px}
   .dayhd{padding:11px 14px}
   .dtitle{font-size:20px}
-  .pills{grid-template-columns:minmax(0,1fr)}
+  .pills{display:block}
+  .ruler{display:none}
   .pill{display:none}
+  .cell{border-top:0}
+  .cell.nil{display:none}
+  .row,.row + .row{border-top:1px solid var(--line)}
+  .row.is-first{border-top:0}
   body[data-team="tm1"] .pill[data-team="tm1"],body[data-team="tm2"] .pill[data-team="tm2"],
-  body[data-team="tm3"] .pill[data-team="tm3"],body[data-team="tm4"] .pill[data-team="tm4"]{display:flex}
+  body[data-team="tm3"] .pill[data-team="tm3"],body[data-team="tm4"] .pill[data-team="tm4"]{display:block}
   .tick{height:48px;top:-1px}
   .tick .box{width:26px;height:26px;border-radius:7px}
   .tick .box svg{width:18px;height:18px}
@@ -319,10 +352,10 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     <div class="hdr" id="hdr"></div>
   </header>
   <p class="status" id="status" role="status" aria-live="polite"></p>
-  <button type="button" class="editbtn" id="editBtn" hidden>Redaguoti</button>
   <section class="infobox" id="info" aria-label="Informacija visoms komandoms" hidden></section>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Komandos"></nav>
   <div id="days"></div>
+  <p class="foot"><button type="button" class="outlink" id="signOut" hidden>Atsijungti</button></p>
 </div>
 <div class="menu" id="menu" role="menu" hidden></div>
 <div class="lightbox" id="lb" hidden role="dialog" aria-modal="true" aria-label="Nuotrauka"><img id="lbImg" alt=""><div class="lbbar"><button type="button" id="lbDel" class="danger">Ištrinti nuotrauką</button><button type="button" id="lbClose">Uždaryti</button></div></div>
@@ -340,13 +373,12 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   'use strict';
   var VAN = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10h3M2 13h2M1.5 16h2.5"/><path d="M5 8.5h9.5V17H5z"/><path d="M14.5 11h3.3l2.7 3v3h-6z"/><circle cx="8" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/><circle cx="18.5" cy="5.5" r="3.8"/><path d="M18.5 3.7v1.9l1.3 1"/></svg>';
   var DOTS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
-  var GRIP = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>';
   var CAM = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/><path d="M19 3v4M17 5h4"/></svg>';
   var CHECK = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   var PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   var TEAMS = ['tm1', 'tm2', 'tm3', 'tm4'];
-  var COLS = [['time', 'Laikas'], ['stop', 'Kur'], ['job', 'Darbas'], ['photos', 'Nuotraukos']];
-  var ONE_LINE = { title:1, dtitle:1, tname:1 };
+  var COLS = [['stop', 'Kur'], ['job', 'Darbas'], ['photos', 'Nuotraukos']];
+  var ONE_LINE = { title:1, dtitle:1, tname:1, t:1 };
 
   /* ---------- default content (what the page shows until it is edited) ---------- */
   var DEF = { 'texts/page.title': "Lumen dress'as" };
@@ -446,6 +478,32 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     return esc(s);
   }
 
+  /* ---------- time of day: "9:00", "09:00", "9.00", "9", "9:00–10:30", "12h" -> minutes from midnight ---------- */
+  function parseTime(s){
+    s = String(s || '');
+    var m = /^\s*~?\s*(\d{1,2})(?:\s*[:.]\s*(\d{2}))?(?!\d)/.exec(s);
+    if (!m) return null;
+    var h = +m[1], mi = m[2] ? +m[2] : 0;
+    if (h > 24 || mi > 59) return null;
+    return { min: h * 60 + mi, rest: s.slice(m[0].length).trim() };
+  }
+  var hold = {};                         /* a time being typed: the job stays in its old slot until the field loses focus */
+  function slotOf(rid){ var t = parseTime(has(hold, rid) ? hold[rid] : val('texts/' + rid + '.time')); return t ? t.min : null; }
+  function slotLabel(m){ return m == null ? '—' : Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
+  function shownRows(key){ return (layout.rows[key] || []).filter(function(rid){ return editable || !rowBlank(rid); }); }
+  function daySlots(dayId){
+    var set = {}, none = false;
+    TEAMS.forEach(function(tm){ shownRows(pk(dayId, tm)).forEach(function(rid){ var m = slotOf(rid); if (m == null) none = true; else set[m] = 1; }); });
+    var list = Object.keys(set).map(Number).sort(function(a, b){ return a - b; });
+    if (none) list.push(null);
+    return list;
+  }
+  function slotSig(){
+    return layout.days.map(function(d){ return TEAMS.map(function(tm){ return shownRows(pk(d.id, tm)).map(function(rid){ return rid + '@' + slotOf(rid); }).join(','); }).join('|'); }).join('/');
+  }
+  var lastSig = '', rq = 0, rendering = false;
+  function checkSlots(anim){ if (slotSig() === lastSig) return false; if (anim) render(true); else if (!rq) rq = setTimeout(function(){ render(true); }, 30); return true; }
+
   /* ---------- fields ---------- */
   function fit(t){ if (t.tagName !== 'TEXTAREA') return; t.style.height = 'auto'; if (t.value && t.scrollHeight) t.style.height = t.scrollHeight + 'px'; }
   function fitAll(){ for (var k in els) els[k].forEach(fit); }
@@ -461,11 +519,23 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     if (editable) {
       e = document.createElement('textarea');
       e.rows = 1; e.spellcheck = false; e.className = 'f ' + kind;
-      e.value = v; e.placeholder = ph || '';
+      e.value = v; e.placeholder = ph || ' ';
       e.setAttribute('aria-label', label);
       e.addEventListener('input', onInput);
       e.addEventListener('blur', onBlur);
       if (ONE_LINE[kind]) e.addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); e.blur(); } });
+      if (kind === 't') {
+        var rid = ridOfKey(key);
+        e.addEventListener('focus', function(){ if (!has(hold, rid)) hold[rid] = val(key); });
+        e.addEventListener('blur', function(){
+          if (rendering) return;
+          setTimeout(function(){
+            if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key === key) return;
+            delete hold[rid];
+            if (checkSlots(true)) { var r = document.querySelector('.row[data-row="' + rid + '"]'); if (r) { r.classList.add('moved'); (document.activeElement && r.contains(document.activeElement) ? document.activeElement : r).scrollIntoView({ block:'nearest' }); } }
+          }, 0);
+        });
+      }
     } else {
       e = document.createElement('div');
       e.className = 'f ' + kind + ' ro';
@@ -481,30 +551,70 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     else e.innerHTML = rich(e.dataset.kind, v);
     dress(e, v);
   }
-  function kebab(label, fn){
+  function iconBtn(cls, svg, label){
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'kbtn'; b.innerHTML = DOTS;
-    b.setAttribute('aria-label', label); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+    b.type = 'button'; b.className = cls; b.innerHTML = svg; b.setAttribute('aria-label', label);
+    return b;
+  }
+  function kebab(label, fn){
+    var b = iconBtn('kbtn', DOTS, label);
+    b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', function(ev){ ev.stopPropagation(); if (menuFor === b) { closeMenu(); return; } fn(b); });
     return b;
   }
-  /* what else on the page follows a text: tab names, browser title, hidden empty rows */
+  /* what else on the page follows a text: tab names, browser title, time slots, hidden empty rows */
   function ridOfKey(key){ var m = /^(?:texts\/(r[A-Za-z0-9-]*)\.[a-z]+|photos\/(r[A-Za-z0-9-]*))$/.exec(key); return m ? (m[1] || m[2]) : null; }
   function after(key){
     if (key === 'texts/page.title') document.title = val(key).trim() || DEF[key];
     else if (key === 'texts/page.info') infoShow();
     else if (/^texts\/tm[1-4]\.name$/.test(key)) syncTabs();
-    else { var rid = ridOfKey(key); if (rid) { var k = rowKey(rid); if (k) refreshPill(k); } }
+    else { var rid = ridOfKey(key); if (rid) { var k = rowKey(rid); if (k) refreshPill(k); checkSlots(); } }
   }
 
+  /* ---------- the job or day header being edited: its controls and empty fields show ---------- */
+  var actEl = null, actId = '', lastDown = 0;
+  function holderId(h){ return h ? (h.dataset.row ? 'r:' + h.dataset.row : 'd:' + h.dataset.day) : ''; }
+  function setAct(h){
+    if (h === actEl) return;
+    if (actEl) actEl.classList.remove('act');
+    actEl = h || null; actId = holderId(actEl);
+    if (actEl) { actEl.classList.add('act'); [].forEach.call(actEl.querySelectorAll('textarea'), fit); }
+  }
+  function outside(t){ return actEl && !(t && t.nodeType === 1 && (actEl.contains(t) || menu.contains(t) || toastEl.contains(t))); }
+  document.addEventListener('pointerdown', function(){ lastDown = Date.now(); }, true);
+  document.addEventListener('focusin', function(ev){
+    if (!editable) return;
+    var t = ev.target, h = t && t.tagName === 'TEXTAREA' ? t.closest('.row,.dayhd') : null;
+    if (h) setAct(h);
+    else if (outside(t) && Date.now() - lastDown > 600) setAct(null);      /* Tab key walked out */
+  });
+  document.addEventListener('click', function(ev){ if (outside(ev.target) && document.contains(ev.target)) setAct(null); });
+  document.addEventListener('keydown', function(ev){
+    if (ev.key !== 'Escape' || !actEl || !menu.hidden || !lb.hidden) return;
+    if (document.activeElement && actEl.contains(document.activeElement)) document.activeElement.blur();
+    setAct(null);
+  });
+
   /* ---------- render ---------- */
-  var drag = null, renderLater = false;
-  function render(){
-    if (drag) { renderLater = true; return; }
-    renderLater = false;
+  function rects(){ var o = {}; [].forEach.call(document.querySelectorAll('.row[data-row]'), function(r){ if (r.offsetParent) o[r.dataset.row] = r.getBoundingClientRect(); }); return o; }
+  function glide(was){                       /* rows that changed place slide there */
+    [].forEach.call(document.querySelectorAll('.row[data-row]'), function(r){
+      var a = was[r.dataset.row]; if (!a || !r.offsetParent) return;
+      var n = r.getBoundingClientRect(), dx = a.left - n.left, dy = a.top - n.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      r.style.transition = 'none'; r.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      r.getBoundingClientRect();
+      r.style.transition = 'transform .22s ease'; r.style.transform = '';
+      setTimeout(function(){ r.style.transition = ''; }, 260);
+    });
+  }
+  function render(anim){
+    clearTimeout(rq); rq = 0;
+    var was = anim === true ? rects() : null;
     var ae = document.activeElement, fk = null, fi = 0, ss = 0, se = 0;
     if (ae && ae.dataset && ae.dataset.key && els[ae.dataset.key]) { fk = ae.dataset.key; fi = els[fk].indexOf(ae); ss = ae.selectionStart; se = ae.selectionEnd; }
     closeMenu();
+    rendering = true;
     els = {}; strips = {}; pills = {};
     document.body.classList.toggle('editable', editable);
     var hdr = document.getElementById('hdr');
@@ -522,12 +632,23 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
       ad.addEventListener('click', function(){ addDay(null, 1); });
       host.appendChild(ad);
     }
+    rendering = false;
+    lastSig = slotSig();
+    actEl = null;
+    if (editable && actId) {
+      var h = actId.charAt(0) === 'r' ? document.querySelector('.row[data-row="' + actId.slice(2) + '"]') : document.querySelector('.dayhd[data-day="' + actId.slice(2) + '"]');
+      if (h) { actEl = h; h.classList.add('act'); } else actId = '';
+    } else actId = '';
     for (var k in pills) refreshPill(k);
     fitAll();
     if (fk && els[fk]) {
       var t = els[fk][Math.max(0, Math.min(fi, els[fk].length - 1))];
-      if (t && t.tagName === 'TEXTAREA') { t.focus({ preventScroll:true }); try { t.setSelectionRange(ss, se); } catch (e) {} }
+      if (t && t.tagName === 'TEXTAREA' && t.offsetParent) { t.focus({ preventScroll:true }); try { t.setSelectionRange(ss, se); } catch (e) {} }
     }
+    var stale = false, an = document.activeElement, ak = an && an.dataset ? an.dataset.key : '';
+    for (var hr in hold) if (ak !== 'texts/' + hr + '.time') { delete hold[hr]; stale = true; }
+    if (was) glide(was);
+    if (stale) checkSlots();
   }
   /* info for every team: one box under the title, also on top of every phone */
   function renderInfo(){
@@ -538,52 +659,69 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     box.appendChild(mk('info', 'texts/page.info', 'Informacija visoms komandoms', 'Bendra informacija visoms komandoms…'));
     infoShow();
   }
-  function infoShow(){ document.getElementById('info').hidden = !editable && !val('texts/page.info').trim(); }
+  function infoShow(){
+    var box = document.getElementById('info'), none = !val('texts/page.info').trim();
+    box.hidden = !editable && none; box.classList.toggle('quiet', editable && none);
+  }
+  /* a day: a time ruler on the left and four pills; one grid row per time of day, shared by all four */
   function renderDay(day){
     var sec = document.createElement('section');
     sec.className = 'day'; sec.dataset.day = day.id;
-    var hd = document.createElement('div'); hd.className = 'dayhd'; hd.innerHTML = VAN;
+    var hd = document.createElement('div'); hd.className = 'dayhd'; hd.dataset.day = day.id; hd.innerHTML = VAN;
     hd.appendChild(mk('dtitle', 'texts/' + day.id + '.title', 'Diena', 'Diena'));
     if (editable) hd.appendChild(kebab('Dienos meniu', function(b){ dayMenu(b, day.id); }));
     sec.appendChild(hd);
+    var slots = daySlots(day.id);
     var grid = document.createElement('div'); grid.className = 'pills';
-    TEAMS.forEach(function(tm){ grid.appendChild(renderPill(day, tm)); });
+    grid.style.gridTemplateRows = 'auto' + (slots.length ? ' repeat(' + slots.length + ',auto)' : '') + ' auto';
+    var ruler = document.createElement('div'); ruler.className = 'ruler';
+    var rh = document.createElement('div'); rh.className = 'rhd'; rh.textContent = slots.length ? 'Laikas' : ''; ruler.appendChild(rh);
+    slots.forEach(function(m, i){
+      var s = document.createElement('div'); s.className = 'slot' + (i ? '' : ' c0') + (m == null ? ' none' : ''); s.dataset.slot = m == null ? 'x' : m;
+      var t = document.createElement('span'); t.className = 't'; t.textContent = slotLabel(m);
+      if (m == null) t.setAttribute('aria-label', 'Be laiko');
+      s.appendChild(t); ruler.appendChild(s);
+    });
+    var rf = document.createElement('div'); rf.className = 'rft'; ruler.appendChild(rf);
+    grid.appendChild(ruler);
+    TEAMS.forEach(function(tm){ grid.appendChild(renderPill(day, tm, slots)); });
     sec.appendChild(grid);
     return sec;
   }
-  function renderPill(day, tm){
+  function renderPill(day, tm, slots){
     var key = pk(day.id, tm), n = TEAMS.indexOf(tm) + 1;
     var p = document.createElement('article');
     p.className = 'pill'; p.dataset.team = tm; p.dataset.key = key;
+    var top = document.createElement('div'); top.className = 'pilltop';
     var hd = document.createElement('div'); hd.className = 'pillhd';
     hd.appendChild(mk('tname', 'texts/' + tm + '.name', n + ' komandos pavadinimas', teamFallback(tm)));
     var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.hidden = true;
-    hd.appendChild(cnt); p.appendChild(hd);
+    hd.appendChild(cnt); top.appendChild(hd);
     var ch = document.createElement('div'); ch.className = 'colhd'; ch.setAttribute('aria-hidden', 'true');
     COLS.forEach(function(c){ var s = document.createElement('span'); s.className = 'h-' + c[0]; s.textContent = c[1]; ch.appendChild(s); });
-    var sa = document.createElement('span'); sa.className = 'h-act'; ch.appendChild(sa);
-    p.appendChild(ch);
-    var body = document.createElement('div'); body.className = 'rows';
-    (layout.rows[key] || []).forEach(function(rid){ body.appendChild(renderRow(key, rid)); });
-    var em = document.createElement('div'); em.className = 'empty'; em.hidden = true;
+    top.appendChild(ch); p.appendChild(top);
+    var cells = slots.map(function(m, i){
+      var c = document.createElement('div'); c.className = 'cell' + (i ? '' : ' c0'); c.dataset.slot = m == null ? 'x' : m;
+      p.appendChild(c); return c;
+    });
+    var list = shownRows(key);
+    list.forEach(function(rid){ cells[slots.indexOf(slotOf(rid))].appendChild(renderRow(key, rid)); });
+    var ft = document.createElement('div'); ft.className = 'pillft';
+    var em = null;
     if (editable) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'addrow'; b.textContent = '+ Pridėti eilutę';
-      b.addEventListener('click', function(){ addRow(key, null, 1); });
-      em.appendChild(b);
-    } else em.textContent = 'Darbų nėra.';
-    body.appendChild(em);
-    p.appendChild(body);
-    var ft = null;
-    if (editable) {
-      ft = document.createElement('div'); ft.className = 'pillft'; ft.hidden = true;
-      var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'addrow'; ab.textContent = '+ Pridėti eilutę';
+      var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'addrow'; ab.textContent = '+ Darbas';
+      ab.setAttribute('aria-label', 'Pridėti darbą, ' + teamName(tm));
       ab.addEventListener('click', function(){ addRow(key, null, 1); });
-      ft.appendChild(ab); p.appendChild(ft);
+      ft.appendChild(ab);
+    } else {
+      em = document.createElement('div'); em.className = 'empty'; em.textContent = 'Darbų nėra.'; em.hidden = list.length > 0;
+      (cells[0] || ft).appendChild(em);
     }
-    pills[key] = { el:p, body:body, cnt:cnt, empty:em, foot:ft, hd:ch };
+    p.appendChild(ft);
+    pills[key] = { el:p, cnt:cnt, empty:em, foot:ft, hd:ch, cells:cells };
     return p;
   }
-  function rowName(rid){ return (val('texts/' + rid + '.name') || val('texts/' + rid + '.time') || 'nauja eilutė').split('\n')[0]; }
+  function rowName(rid){ return (val('texts/' + rid + '.name') || val('texts/' + rid + '.time') || 'naujas darbas').split('\n')[0]; }
   function renderRow(key, rid){
     var row = document.createElement('div'); row.className = 'row'; row.dataset.row = rid;
     var name = rowName(rid), k = 'texts/' + rid + '.';
@@ -595,6 +733,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     row.appendChild(tk);
     function cell(cls){ var c = document.createElement('div'); c.className = cls; row.appendChild(c); return c; }
     cell('c-time').appendChild(mk('t', k + 'time', 'Laikas, ' + name, 'Laikas'));
+    cell('tnote t');
     var cs = cell('c-stop');
     cs.appendChild(mk('nm', k + 'name', 'Vieta, ' + name, 'Vieta'));
     cs.appendChild(mk('dt', k + 'details', 'Adresas, telefonas, ' + name, 'Adresas, telefonas'));
@@ -605,9 +744,17 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     cp.appendChild(mk('ph', 'photos/' + rid, 'Nuotraukos, ' + name, 'Ką nufotografuoti'));
     cp.appendChild(picStrip(rid));
     if (editable) {
-      var ca = cell('c-act');
-      ca.appendChild(gripBtn(key, rid, name));
-      ca.appendChild(kebab('Eilutės meniu, ' + name, function(b){ rowMenu(b, key, rid); }));
+      var ca = cell('acts');
+      var cam = iconBtn('abtn', CAM, 'Pridėti nuotraukų, ' + name);
+      cam.addEventListener('click', function(){ pickPhotos(rid); });
+      ca.appendChild(cam);
+      ca.appendChild(kebab('Darbo meniu, ' + name, function(b){ rowMenu(b, key, rid); }));
+      /* a click on the job, outside its texts, opens it for typing */
+      row.addEventListener('click', function(ev){
+        if (locked || ev.target.closest('button,textarea,a')) return;
+        var a = document.activeElement; if (a && a.tagName === 'TEXTAREA' && row.contains(a)) return;
+        focusRow(rid);
+      });
     }
     return row;
   }
@@ -623,19 +770,27 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   function rowKey(rid){ for (var k in layout.rows) if (layout.rows[k].indexOf(rid) >= 0) return k; return null; }
   function refreshPill(key){
     var p = pills[key]; if (!p) return;
-    var rows = [].slice.call(p.body.querySelectorAll('.row[data-row]')), shown = [], done = 0, total = 0;
-    rows.forEach(function(r){
-      var rid = r.dataset.row, blank = rowBlank(rid), d = ticks[rid] === true;
+    var rows = [].slice.call(p.el.querySelectorAll('.row[data-row]')), done = 0, total = 0;
+    rows.forEach(function(r, i){
+      var rid = r.dataset.row, blank = rowBlank(rid), d = ticks[rid] === true, tv = val('texts/' + rid + '.time'), pt = parseTime(tv);
       r.classList.toggle('blank', blank);
       r.classList.toggle('done', d);
+      r.classList.toggle('tsame', !tv.trim() || !!(pt && !pt.rest));     /* the ruler already says it all */
+      var tn = r.querySelector('.tnote'); if (tn.textContent !== tv) tn.textContent = tv;
+      tn.classList.toggle('word', !/\d/.test(tv));
+      r.classList.toggle('is-first', i === 0); r.classList.toggle('is-last', i === rows.length - 1);
       r.querySelector('.tick').setAttribute('aria-checked', d ? 'true' : 'false');
-      if (editable || !blank) shown.push(r);
       if (!blank) { total++; if (d) done++; }
     });
-    rows.forEach(function(r){ r.classList.toggle('is-first', r === shown[0]); r.classList.toggle('is-last', r === shown[shown.length - 1]); });
-    p.empty.hidden = shown.length > 0;
-    if (p.foot) p.foot.hidden = !shown.length;
-    p.hd.style.display = shown.length ? '' : 'none';
+    var first = -1, last = -1;
+    p.cells.forEach(function(c, i){ if (c.querySelector('.row')) { if (first < 0) first = i; last = i; } });
+    p.cells.forEach(function(c, i){
+      c.classList.toggle('thru', first >= 0 && i >= first && i < last);
+      c.classList.toggle('nil', !c.querySelector('.row') && !(p.empty && p.empty.parentNode === c && !rows.length));
+    });
+    if (p.empty) p.empty.hidden = rows.length > 0;
+    p.el.classList.toggle('none', !rows.length);
+    p.hd.style.display = rows.length ? '' : 'none';
     p.cnt.hidden = !total;
     p.cnt.textContent = done + '/' + total;
     p.cnt.classList.toggle('all', total > 0 && done === total);
@@ -713,16 +868,20 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   window.addEventListener('scroll', function(ev){ if (!menu.hidden && !menu.contains(ev.target) && Math.abs(window.scrollY - menuY) > 60) closeMenu(); }, true);
   window.addEventListener('resize', closeMenu);
 
+  function sameSlot(key, rid){ var m = slotOf(rid); return (layout.rows[key] || []).filter(function(x){ return slotOf(x) === m; }); }
   function rowMenu(btn, key, rid){
+    var same = sameSlot(key, rid), si = same.indexOf(rid), tv = val('texts/' + rid + '.time');
     var items = [
-      { label:'Pridėti eilutę aukščiau', run:function(){ addRow(key, rid, 0); } },
-      { label:'Pridėti eilutę žemiau', run:function(){ addRow(key, rid, 1); } }
+      { label: tv.trim() ? 'Naujas darbas tuo pačiu laiku' : 'Naujas darbas žemiau', run:function(){ addRow(key, rid, 1, tv); } },
+      { label:'Pridėti nuotraukų', run:function(){ pickPhotos(rid); } },
+      { label:'Perkelti aukštyn', disabled: si <= 0, run:function(){ nudgeRow(key, rid, -1); } },
+      { label:'Perkelti žemyn', disabled: si < 0 || si >= same.length - 1, run:function(){ nudgeRow(key, rid, 1); } }
     ];
     var dayId = key.slice(0, key.lastIndexOf('_')), cur = key.slice(key.lastIndexOf('_') + 1);
     TEAMS.forEach(function(tm){
       if (tm !== cur) items.push({ label:'Perkelti į: ' + teamName(tm), run:function(){ moveRow(rid, key, pk(dayId, tm)); } });
     });
-    items.push({ label:'Ištrinti eilutę', danger:true, run:function(){ delRow(key, rid); } });
+    items.push({ label:'Ištrinti darbą', danger:true, run:function(){ delRow(key, rid); } });
     openMenu(btn, items);
   }
   function dayMenu(btn, dayId){
@@ -738,34 +897,44 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
 
   /* ---------- rows and days ---------- */
   function newId(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function focusRow(rid){
+  function focusRow(rid, kind){
     var r = document.querySelector('.row[data-row="' + rid + '"]');
-    var t = r && r.querySelector('textarea');
-    if (t && t.offsetParent) { t.focus({ preventScroll:true }); t.scrollIntoView({ block:'nearest' }); }
+    if (!r || !r.offsetParent) return;
+    setAct(r);
+    var t = (kind && r.querySelector('textarea.' + kind)) || r.querySelector('textarea.nm');
+    if (t && !t.offsetParent) t = [].filter.call(r.querySelectorAll('textarea'), function(x){ return x.offsetParent; })[0];
+    if (t) { t.focus({ preventScroll:true }); r.scrollIntoView({ block:'nearest' }); }
   }
-  function addRow(key, refId, after){
+  function addRow(key, refId, after, time){
     var list = layout.rows[key] || (layout.rows[key] = []), i = refId ? list.indexOf(refId) : list.length - 1;
     var id = newId('r');
     list.splice(i < 0 ? list.length : i + (after ? 1 : 0), 0, id);
-    saveLayout(); render(); focusRow(id);
+    if (time && time.trim()) { text['texts/' + id + '.time'] = time; schedule('texts/' + id + '.time', 0); }
+    saveLayout(); render(); focusRow(id, time && time.trim() ? 'nm' : 't');
+  }
+  function nudgeRow(key, rid, dir){              /* up or down among the jobs of the same team at the same time */
+    var list = layout.rows[key], same = sameSlot(key, rid), o = same[same.indexOf(rid) + dir];
+    if (!list || !o) return;
+    var a = list.indexOf(rid), b = list.indexOf(o);
+    list[a] = o; list[b] = rid; saveLayout(); render(true);
   }
   function delRow(key, rid){
     var list = layout.rows[key], i = list ? list.indexOf(rid) : -1;
     if (i < 0) return;
     list.splice(i, 1); saveLayout(); render();
-    toast('Eilutė ištrinta.', function(){
+    toast('Darbas ištrintas.', function(){
       var l = layout.rows[key];
-      if (l && !rowKey(rid)) { l.splice(Math.min(i, l.length), 0, rid); saveLayout(); render(); focusRow(rid); }
+      if (l && !rowKey(rid)) { l.splice(Math.min(i, l.length), 0, rid); saveLayout(); render(); }
     });
   }
   function moveRow(rid, from, to){
     var a = layout.rows[from], b = layout.rows[to] || (layout.rows[to] = []), i = a ? a.indexOf(rid) : -1;
     if (i < 0 || from === to) return;
-    a.splice(i, 1); b.push(rid); saveLayout(); render();
-    toast('Eilutė perkelta.', function(){
+    a.splice(i, 1); b.push(rid); saveLayout(); render(true);
+    toast('Darbas perkeltas.', function(){
       var j = layout.rows[to] ? layout.rows[to].indexOf(rid) : -1;
       if (j < 0 || !layout.rows[from]) return;
-      layout.rows[to].splice(j, 1); layout.rows[from].splice(Math.min(i, layout.rows[from].length), 0, rid); saveLayout(); render();
+      layout.rows[to].splice(j, 1); layout.rows[from].splice(Math.min(i, layout.rows[from].length), 0, rid); saveLayout(); render(true);
     });
   }
   function dayIndex(id){ for (var i = 0; i < layout.days.length; i++) if (layout.days[i].id === id) return i; return -1; }
@@ -790,12 +959,12 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     if (base) d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + (after ? 1 : -1), 12);
     else { d = new Date(); if (ref && after) d.setDate(d.getDate() + 1); }
     layout.days.splice(i < 0 ? layout.days.length : i + (after ? 1 : 0), 0, { id:id });
-    TEAMS.forEach(function(tm){ layout.rows[pk(id, tm)] = [newId('r')]; });
+    TEAMS.forEach(function(tm){ layout.rows[pk(id, tm)] = []; });
     var key = 'texts/' + id + '.title';
     text[key] = dateLt(d); schedule(key, 0);
     saveLayout(); render();
     var t = els[key] && els[key][0];
-    if (t && t.tagName === 'TEXTAREA') { t.focus({ preventScroll:true }); t.select(); t.scrollIntoView({ block:'center' }); }
+    if (t && t.tagName === 'TEXTAREA') { setAct(t.closest('.dayhd')); t.focus({ preventScroll:true }); t.select(); t.scrollIntoView({ block:'center' }); }
   }
   function moveDay(dayId, dir){
     var i = dayIndex(dayId), j = i + dir;
@@ -817,111 +986,6 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
       saveLayout(); render();
     });
   }
-
-  /* ---------- drag rows (mouse, finger, pen); arrow keys on the handle also move ---------- */
-  function gripBtn(key, rid, name){
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'grip'; b.innerHTML = GRIP;
-    b.setAttribute('aria-label', 'Perkelti eilutę, ' + name + '. Tempkite arba naudokite rodykles.');
-    b.addEventListener('pointerdown', function(ev){ startDrag(ev, b, key, rid); });
-    b.addEventListener('keydown', function(ev){
-      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
-      ev.preventDefault();
-      var l = layout.rows[key], i = l.indexOf(rid), j = i + (ev.key === 'ArrowUp' ? -1 : 1);
-      if (i < 0 || j < 0 || j >= l.length) return;
-      l.splice(i, 1); l.splice(j, 0, rid); saveLayout(); render();
-      var g = document.querySelector('.row[data-row="' + rid + '"] .grip'); if (g) g.focus();
-    });
-    b.addEventListener('contextmenu', function(ev){ ev.preventDefault(); });
-    return b;
-  }
-  function startDrag(ev, handle, key, rid){
-    if (locked || drag || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
-    ev.preventDefault();
-    closeMenu();
-    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    var row = handle.closest('.row');
-    var ghost = document.createElement('div');
-    ghost.className = 'ghost';
-    var label = (clean(val('texts/' + rid + '.time')) + '   ' + clean(val('texts/' + rid + '.name'))).replace(/\n[\s\S]*/, '').trim();
-    ghost.textContent = label || 'Eilutė';
-    var line = document.createElement('div'); line.className = 'dropline';
-    document.body.appendChild(ghost); document.body.appendChild(line);
-    document.body.classList.add('is-dragging');
-    row.classList.add('dragging');
-    drag = { id:rid, from:key, row:row, ghost:ghost, line:line, handle:handle, pid:ev.pointerId, touch: ev.pointerType !== 'mouse',
-             x:ev.clientX, y:ev.clientY, target:null, raf:0 };
-    try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
-    handle.addEventListener('pointermove', onDragMove);
-    handle.addEventListener('pointerup', endDrag);
-    handle.addEventListener('pointercancel', cancelDrag);
-    placeGhost(); findTarget();
-    drag.raf = requestAnimationFrame(autoScroll);
-  }
-  function onDragMove(ev){
-    if (!drag || ev.pointerId !== drag.pid) return;
-    ev.preventDefault();
-    drag.x = ev.clientX; drag.y = ev.clientY;
-    placeGhost(); findTarget();
-  }
-  function placeGhost(){
-    var gx = Math.max(8, Math.min(window.innerWidth - drag.ghost.offsetWidth - 8, drag.x - (drag.touch ? drag.ghost.offsetWidth / 2 : -14)));
-    var gy = drag.y - (drag.touch ? 64 : 16);
-    drag.ghost.style.transform = 'translate(' + gx + 'px,' + gy + 'px)';
-  }
-  function findTarget(){                     /* the nearest pill on screen (any team, any day), and the gap between its rows */
-    var x = drag.x, y = drag.y, best = null;
-    for (var key in pills) {
-      var p = pills[key]; if (!p.el.offsetParent) continue;
-      var pr = p.el.getBoundingClientRect(), br = p.body.getBoundingClientRect();
-      var dx = x < pr.left ? pr.left - x : (x > pr.right ? x - pr.right : 0);
-      var dy = y < pr.top ? pr.top - y : (y > pr.bottom ? y - pr.bottom : 0);
-      var dist = dx * 3 + dy;
-      if (best && dist >= best.dist) continue;
-      var rows = [].filter.call(p.body.querySelectorAll('.row[data-row]'), function(t){ return t !== drag.row; });
-      var idx = 0;
-      for (var i = 0; i < rows.length; i++) { var rr = rows[i].getBoundingClientRect(); if (y > rr.top + rr.height / 2) idx = i + 1; }
-      var ly = !rows.length ? br.top + 4 : (idx >= rows.length ? rows[rows.length - 1].getBoundingClientRect().bottom : rows[idx].getBoundingClientRect().top);
-      best = { dist:dist, key:key, idx:idx, ly:ly, left:pr.left, width:pr.width };
-    }
-    drag.target = best;
-    if (!best) { drag.line.style.display = 'none'; return; }
-    drag.line.style.display = 'block';
-    drag.line.style.top = best.ly + 'px'; drag.line.style.left = (best.left + 8) + 'px'; drag.line.style.width = Math.max(0, best.width - 16) + 'px';
-  }
-  function autoScroll(){
-    if (!drag) return;
-    var H = window.innerHeight, edge = 80, v = 0;
-    if (drag.y < edge) v = -Math.ceil((edge - drag.y) / 5);
-    else if (drag.y > H - edge) v = Math.ceil((drag.y - (H - edge)) / 5);
-    if (v) { window.scrollBy(0, v); findTarget(); }
-    drag.raf = requestAnimationFrame(autoScroll);
-  }
-  function stopDrag(){
-    var d = drag; if (!d) return null;
-    cancelAnimationFrame(d.raf);
-    d.handle.removeEventListener('pointermove', onDragMove);
-    d.handle.removeEventListener('pointerup', endDrag);
-    d.handle.removeEventListener('pointercancel', cancelDrag);
-    try { d.handle.releasePointerCapture(d.pid); } catch (e) {}
-    d.ghost.remove(); d.line.remove();
-    document.body.classList.remove('is-dragging');
-    d.row.classList.remove('dragging');
-    drag = null;
-    return d;
-  }
-  function endDrag(ev){
-    if (!drag || ev.pointerId !== drag.pid) return;
-    var d = stopDrag(), t = d.target;
-    var src = layout.rows[d.from], i = src ? src.indexOf(d.id) : -1;
-    if (!t || i < 0 || !layout.rows[t.key] || (t.key === d.from && t.idx === i)) { if (renderLater) render(); return; }
-    src.splice(i, 1);
-    layout.rows[t.key].splice(Math.min(t.idx, layout.rows[t.key].length), 0, d.id);
-    saveLayout(); render();
-    var row = document.querySelector('.row[data-row="' + d.id + '"]');
-    if (row) { row.classList.add('moved'); setTimeout(function(){ row.classList.remove('moved'); }, 1000); }
-  }
-  function cancelDrag(){ stopDrag(); if (renderLater) render(); }
 
   /* ---------- photos: shrunk on the phone, kept in the page's database ---------- */
   function picsFor(rid){
@@ -949,14 +1013,8 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
       if (uploading[k] !== rid) return;
       var s = document.createElement('div'); s.className = 'pic busy'; s.setAttribute('aria-label', 'Įkeliama nuotrauka'); w.appendChild(s);
     });
-    if (editable && !locked) {
-      var a = document.createElement('button');
-      a.type = 'button'; a.className = 'pic add'; a.innerHTML = CAM; a.setAttribute('aria-label', 'Pridėti nuotraukų');
-      a.addEventListener('click', function(){ pickPhotos(rid); });
-      w.appendChild(a);
-    }
     w.hidden = !w.children.length;
-    if (!quiet) { var k = rowKey(rid); if (k) refreshPill(k); }
+    if (!quiet) { var k = rowKey(rid); if (k) refreshPill(k); checkSlots(); }
   }
   function pickPhotos(rid){
     var inp = document.createElement('input');
@@ -1134,14 +1192,13 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     if (p && (p.dirty || p.inflight)) return;
     var L = d ? sanitize(d) : clone(DEFAULT_LAYOUT);
     if (!L || JSON.stringify(L) === JSON.stringify(layout)) return;
-    if (drag) { cancelDrag(); }
     layout = L; render();
   }
   function seedIfEmpty(){                     /* a brand-new board: today, four teams, one empty row each */
     if (boardExists !== false || seeded || !editable) return;
     seeded = true;
     layout = { days: [{ id:'d1' }], rows: {} };
-    TEAMS.forEach(function(tm){ layout.rows[pk('d1', tm)] = [newId('r')]; });
+    TEAMS.forEach(function(tm){ layout.rows[pk('d1', tm)] = []; });
     var o = {}; o['texts/d1.title'] = todayLt(); text['texts/d1.title'] = o['texts/d1.title'];
     fb.setDoc(boardRef, { layout: layoutData(), t: o, at: fb.serverTimestamp() }, { merge: true }).then(function(){}, function(e){
       var c = e && e.code; if (c === 'permission-denied' || c === 'unauthenticated') lock('Ši paskyra redaguoti negali.');
@@ -1157,7 +1214,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
       for (k in t) if (typeof t[k] === 'string') apply(k, t[k]);
       for (k in seenKeys) if (!has(t, k)) apply(k, null);
       seenKeys = t;
-      if (!editable) live(snap.metadata.fromCache);
+      live(snap.metadata.fromCache);
     }, function(){ say('Nebeatsinaujina. Perkraukite puslapį.', 'err'); });
   }
   function listenPics(){
@@ -1166,46 +1223,48 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     }, function(){});
   }
 
-  /* ---------- modes ---------- */
+  /* ---------- who is looking: the crew (ticks only) or a signed-in editor (everything, in place) ---------- */
   var lastLive = 0;
   function live(fromCache){
-    if (!db || editable) return;
+    if (!db) return;
     if (fromCache === undefined) fromCache = !lastLive;
-    if (fromCache) say(lastLive ? 'Nėra ryšio. Rodoma ' + lastLive + ' versija.' : 'Jungiamasi…');
-    else { lastLive = hhmm(); say('Gyvai. Atnaujinta ' + lastLive + '.', 'live'); }
+    var st = statusEl.dataset.state || '';
+    if (fromCache) { if (!editable || !busy()) say(lastLive ? 'Nėra ryšio. Rodoma ' + lastLive + ' versija.' : 'Jungiamasi…', 'off'); return; }
+    lastLive = hhmm();
+    if (editable && (busy() || st === 'ok' || st === 'err')) return;       /* her "saved" note stays */
+    say('Gyvai. Atnaujinta ' + lastLive + '.', 'live');
   }
-  function lock(msg){ locked = true; if (editable) { editable = false; render(); } editBtnSync(); if (msg) say(msg, 'ro'); else live(); }
-  function unlock(){ locked = false; editable = true; render(); seedIfEmpty(); editBtnSync(); say('Redaguojate. Baigę spauskite „Išsaugoti“. ⋯ mygtukai prideda, perkelia arba ištrina eilutes ir dienas.'); }
-  /* the EDIT / SAVE button under the title */
-  var editBtn = document.getElementById('editBtn'), saving = false;
-  function wasEditor(){ try { return localStorage.getItem('sarek_teams_was') === '1'; } catch (e) { return false; } }
-  function editBtnSync(){
-    if (editable) try { localStorage.setItem('sarek_teams_was', '1'); } catch (e) {}
-    editBtn.hidden = !fbApp || (!editable && window.matchMedia('(max-width:759.98px)').matches && !wasEditor());
-    editBtn.classList.toggle('save', editable);
-    editBtn.disabled = saving;
-    editBtn.textContent = saving ? 'Saugoma…' : editable ? 'Išsaugoti' : 'Redaguoti';
+  var outBtn = document.getElementById('signOut');
+  function lock(msg){ locked = true; if (editable) { editable = false; setAct(null); actId = ''; render(); } outBtn.hidden = true; if (msg) say(msg, 'ro'); else { statusEl.dataset.state = ''; live(); } }
+  function unlock(){
+    locked = false;
+    if (!editable) { editable = true; render(); }
+    seedIfEmpty(); outBtn.hidden = false; noZoom();
+    statusEl.dataset.state = ''; live();
+    for (var k in pend) if (pend[k].dirty) schedule(k, 0);
   }
-  function saveAndClose(){
-    if (saving) return;
-    saving = true; editBtnSync();
+  /* iPhone / iPad zoom in on small text boxes; this stops it (pinch zoom still works there) */
+  function noZoom(){
+    var ios = /iP(hone|ad|od)/.test(navigator.platform || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var m = document.querySelector('meta[name="viewport"]');
+    if (ios && m && m.content.indexOf('maximum-scale') < 0) m.content += ', maximum-scale=1';
+  }
+  outBtn.addEventListener('click', function(){
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     for (var k in pend) if (pend[k].dirty) flush(k);
     var t0 = Date.now();
     (function wait(){
-      var failed = false; for (var k in pend) if (pend[k].dirty && !pend[k].inflight && !pend[k].timer) failed = true;
-      if (busy() && Date.now() - t0 < 15000) { for (var j in pend) if (pend[j].dirty && !pend[j].inflight) flush(j); setTimeout(wait, 250); return; }
-      saving = false;
-      if (busy()) { editBtnSync(); say('Nepavyko išsaugoti visko. Patikrinkite internetą ir spauskite „Išsaugoti“ dar kartą.', 'err'); return; }
-      setFlag(0); lock(''); say('Išsaugota ' + hhmm() + '.', 'ok');
+      if (busy() && Date.now() - t0 < 6000) { setTimeout(wait, 150); return; }
+      if (busy()) { say('Nepavyko išsaugoti visko. Patikrinkite internetą ir bandykite dar kartą.', 'err'); return; }
+      setFlag(0); lock('');
+      if (authMod && auth) authMod.signOut(auth).then(null, function(){});
     })();
-  }
-  editBtn.addEventListener('click', function(){ if (editable) saveAndClose(); else openGate(); });
-  window.addEventListener('resize', function(){ if (!editable) editBtnSync(); });
-  /* closing the window while editing: the browser asks first */
-  window.addEventListener('beforeunload', function(ev){
-    if (editable || busy()) { ev.preventDefault(); ev.returnValue = ''; return ''; }
   });
+  /* leaving the page: the browser asks only while something is still being saved */
+  window.addEventListener('beforeunload', function(ev){
+    if (busy()) { for (var k in pend) if (pend[k].dirty) flush(k); ev.preventDefault(); ev.returnValue = ''; return ''; }
+  });
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') for (var k in pend) if (pend[k].dirty) flush(k); });
 
   function clean(s){
     return String(s || '').replace(/⁠/g, '').replace(/‑/g, '-').replace(/\r/g, '').replace(/[\uD800-\uDFFF]/g, '')
@@ -1261,7 +1320,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
   function openGate(){
     if (!fbApp) return;
     startAuth().then(function(){
-      if (userIsEditor) { if (editable) { setFlag(0); lock(''); } else { setFlag(1); unlock(); } return; }
+      if (userIsEditor) { setFlag(1); unlock(); return; }
       gateMsg.textContent = ''; gateGo.disabled = false; gate.hidden = false; gateGo.focus();
     }, function(){ say('Nepavyko atidaryti prisijungimo.', 'err'); });
   }
@@ -1270,7 +1329,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
     authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()).then(function(r){
       return checkEditor(r.user).then(function(ok){
         user = r.user; userIsEditor = ok;
-        if (ok) { setFlag(1); gate.hidden = true; if (!editable) unlock(); }
+        if (ok) { setFlag(1); gate.hidden = true; unlock(); }
         else { gateMsg.textContent = 'Ši Google paskyra negali redaguoti.'; setFlag(0); authMod.signOut(auth); gateGo.disabled = false; }
       });
     }, function(e){
